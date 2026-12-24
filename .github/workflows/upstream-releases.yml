@@ -1,0 +1,30 @@
+name: Check Veyra releases
+
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: veyra-release-check
+
+jobs:
+  check:
+    if: github.repository == 'IhorKaren/veyra-desktop-ui' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/upstream
+          sparse-checkout-cone-mode: false
+      - name: Test release selection and deduplication
+        run: node --test .github/upstream/check.test.mjs
+      - name: Check official releases and report new builds
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/upstream/check.mjs --notify

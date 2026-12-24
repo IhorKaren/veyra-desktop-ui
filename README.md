@@ -1,3 +1,17 @@
+# Veyra Desktop UI
+
+This unofficial fork of [Likely7/Veyra-NRVideo](https://github.com/Likely7/Veyra-NRVideo)
+is for a Windows-style desktop interface. The first milestone is a persistent title
+bar with standard window controls. The original UI is still in place.
+
+**[Upstream release checks](https://github.com/IhorKaren/veyra-desktop-ui/actions/workflows/upstream-releases.yml)** · **[Update notices](https://github.com/IhorKaren/veyra-desktop-ui/issues?q=is%3Aissue+author%3Aapp%2Fgithub-actions)** · [How it works](.github/upstream/README.md)
+
+The check runs daily at 07:17 UTC and on demand. It opens an issue for review
+when a newer stable version or a replacement build appears. Merging code and
+installing packages remain separate steps.
+
+---
+
 > [!WARNING]
 > **Veyra 防骗公告 / Download security alert**
 >
