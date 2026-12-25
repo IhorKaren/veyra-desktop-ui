@@ -52,11 +52,11 @@ VPage {
         valueRole: "id"
         currentIndex: Math.max(0, options.findIndex(o => String(o.id) === selected))
         implicitWidth: 172
-        implicitHeight: Math.max(30, contentItem.implicitHeight + 8)
+        implicitHeight: Math.max(Theme.studio ? Theme.fieldHeight : 30, contentItem.implicitHeight + (Theme.studio ? 4 : 8))
         onActivated: index => picked(String(options[index].id))
-        background: Rectangle { radius: 8; color: Theme.card2; border.color: Theme.stroke2 }
+        background: Rectangle { radius: Theme.studio ? Theme.rCtl : 8; color: Theme.card2; border.color: Theme.stroke2 }
         contentItem: Text { leftPadding: 10; rightPadding: 24; verticalAlignment: Text.AlignVCenter; text: choice.currentText; color: Theme.t1; wrapMode: Text.Wrap; font.family: Theme.fontUi; font.pixelSize: 12 }
-        indicator: VIcon { x: choice.width - 22; y: 8; name: "down"; size: 14; color: Theme.t3 }
+        indicator: VIcon { x: choice.width - 22; y: (choice.height - height) / 2; name: "down"; size: 14; color: Theme.t3 }
         popup: Popup {
             id: choicesPopup
             parent: Overlay.overlay
@@ -68,7 +68,7 @@ VPage {
                 x = Math.max(8, Math.min(point.x, parent.width - width - 8))
                 y = Math.max(8, Math.min(point.y, parent.height - height - 8))
             }
-            background: Rectangle { radius: 8; color: Theme.card2; border.color: Theme.stroke2 }
+            background: Rectangle { radius: Theme.studio ? Theme.rCtl : 8; color: Theme.card2; border.color: Theme.stroke2 }
             contentItem: ListView {
                 id: list
                 objectName: "videoCover"
@@ -80,7 +80,7 @@ VPage {
                 delegate: Basic.ItemDelegate {
                     required property var modelData
                     required property int index
-                    width: list.width; height: Math.max(32, contentItem.implicitHeight + 8)
+                    width: list.width; height: Math.max(Theme.studio ? 25 : 32, contentItem.implicitHeight + 8)
                     enabled: modelData.disabled !== true
                     highlighted: index === choice.currentIndex
                     background: Rectangle { radius: 5; color: parent.highlighted ? Theme.card3 : "transparent" }
@@ -93,7 +93,7 @@ VPage {
     RowLayout {
         id: head
         x: 12; y: 12 + root.topChromeInset; width: parent.width - 24; height: 32
-        spacing: 12
+        spacing: Theme.studio ? 6 : 12
         VH2 { text: qsTr("导出") }
         Text { visible: !root.compact; text: qsTr("先整理文件，再按顺序导出"); color: Theme.t3; font.family: Theme.fontUi; font.pixelSize: 12 }
         Item { Layout.fillWidth: true }
@@ -111,7 +111,7 @@ VPage {
         x: root.geometry.left.x; y: root.geometry.left.y
         width: root.geometry.left.width; height: root.geometry.left.height
         visible: !root.compact || root.compactTab === 0
-        radius: Theme.rCard; color: Theme.card; border.color: Theme.stroke
+        radius: Theme.studio ? 0 : Theme.rCard; color: Theme.studio ? Theme.editorFill : Theme.card; border.color: Theme.stroke
         RowLayout {
             id: queueHead
             x: 10; y: 10; width: parent.width - 20; height: 30; spacing: 5
@@ -143,7 +143,7 @@ VPage {
                 required property bool locked
                 required property bool inspecting
                 objectName: "export-queue-row-" + index
-                width: queueList.width; height: 72; radius: 9
+                width: queueList.width; height: 72; radius: Theme.studio ? Theme.rCtl : 9
                 color: current ? Theme.card3 : rowHover.hovered ? Theme.card2 : "transparent"
                 border.color: current ? Theme.accent : "transparent"
                 HoverHandler { id: rowHover }
@@ -155,7 +155,7 @@ VPage {
                     Text {
                         text: "≡"; color: row.locked ? Theme.t3 : Theme.t2
                         Layout.preferredWidth: 18; Layout.fillHeight: true
-                        verticalAlignment: Text.AlignVCenter; font.pixelSize: 18
+                        verticalAlignment: Text.AlignVCenter; font.pixelSize: Theme.studio ? Theme.fsH2 : 18
                         MouseArea {
                             objectName: "export-drag-" + row.index
                             anchors.fill: parent; enabled: !row.locked; preventStealing: true; cursorShape: Qt.SizeVerCursor
@@ -222,7 +222,7 @@ VPage {
         x: root.geometry.settings.x; y: root.geometry.settings.y
         width: root.geometry.settings.width; height: root.geometry.settings.height
         visible: !root.compact || root.compactTab === 2
-        radius: Theme.rCard; color: Theme.card; border.color: Theme.stroke
+        radius: Theme.studio ? 0 : Theme.rCard; color: Theme.studio ? Theme.editorFill : Theme.card; border.color: Theme.stroke
         Basic.ScrollView {
             id: settingsScroll
             objectName: "export-settings-scroll"
@@ -243,7 +243,7 @@ VPage {
                 // Keep a stable gutter: changing width with the bar's visibility
                 // changes wrapped height and can toggle the bar in a polish loop.
                 width: Math.max(1, settingsScroll.availableWidth - settingsBar.width - 2)
-                spacing: 10
+                spacing: Theme.studio ? 6 : 10
                 VH2 { text: qsTr("输出设置"); font.pixelSize: 14 }
                 VRow { label: qsTr("类型"); VSeg { options: [{id: "video", label: qsTr("视频")}, {id: "image", label: qsTr("图片")}]; current: root.exportKind; onPicked: id => root.exportKind = id } }
                 VGroup {
@@ -349,7 +349,7 @@ VPage {
         objectName: "export-footer"
         x: root.geometry.footer.x; y: root.geometry.footer.y
         width: root.geometry.footer.width; height: root.geometry.footer.height
-        radius: Theme.rCard; color: Theme.card; border.color: Theme.stroke
+        radius: Theme.studio ? 0 : Theme.rCard; color: Theme.studio ? Theme.editorFill : Theme.card; border.color: Theme.stroke
         ColumnLayout {
             anchors.fill: parent; anchors.margins: root.compact ? 6 : 10; spacing: 5
             Text { objectName: "export-status"; Layout.fillWidth: true; visible: !root.compact; text: veyra.exportStatus; color: Theme.t2; font.family: Theme.fontUi; font.pixelSize: 11; elide: Text.ElideRight; ToolTip.text: text; ToolTip.visible: statusHover.hovered; HoverHandler { id: statusHover } }
@@ -432,7 +432,7 @@ VPage {
                     y: 10
                     width: lb.implicitWidth + 16
                     height: lb.implicitHeight + 8
-                    radius: 6
+                    radius: Theme.studio ? Theme.rCtl : 6
                     color: Qt.rgba(0, 0, 0, 0.6)
                     Text { id: lb; anchors.centerIn: parent; text: modelData.t; color: "#FFFFFF"; font.family: Theme.fontUi; font.pixelSize: 11 }
                 }
@@ -544,7 +544,7 @@ VPage {
                 // Playhead.
                 Rectangle {
                     objectName: "export-playhead"
-                    width: 12; height: 12; radius: 6
+                    width: 12; height: 12; radius: Theme.studio ? Theme.rCtl : 6
                     color: "#FFFFFF"
                     border.width: Theme.light ? 1.5 : 0
                     border.color: Theme.accent

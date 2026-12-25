@@ -5,6 +5,7 @@ import QtQuick
 
 Item {
     id: root
+    property bool studio: false
     objectName: "radioLyricsOverlay"
     property rect videoRect: Qt.rect(0,0,width,height)
     property var music: null
@@ -50,7 +51,7 @@ Item {
     FontLoader { id: chineseMedium; source: "fonts/SourceHanSansSC-Medium.otf" }
     FontLoader { id: englishMedium; source: "fonts/RobotoCondensed-Medium.ttf" }
     readonly property string uiFont: chineseRegular.status === FontLoader.Ready ? chineseRegular.name : "Microsoft YaHei UI"
-    readonly property string englishFont: englishRegular.status === FontLoader.Ready ? "Roboto Condensed" : "sans-serif"
+    readonly property string englishFont: studio ? "Segoe UI" : englishRegular.status === FontLoader.Ready ? "Roboto Condensed" : "sans-serif"
     function hasHan(text) {
         return /[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u.test(text)
     }

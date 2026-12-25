@@ -11,8 +11,8 @@ Rectangle {
     property string sub: ""
     property string glyph: ""
     property int dialogWidth: 640
-    property real minimumBodyWidth: dialogWidth - 40
-    readonly property real bodyWidth: Math.max(1, width - 40)
+    property real minimumBodyWidth: dialogWidth - 2 * Theme.dialogInset
+    readonly property real bodyWidth: Math.max(1, width - 2 * Theme.dialogInset)
     property var actions: []
     // dialogs.js `foot`: a quiet note at the left of the button row.
     property string foot: ""
@@ -30,7 +30,7 @@ Rectangle {
         }
         return null
     }
-    property bool instantTransition: false
+    property bool instantTransition: Theme.studio
 
     // Which dialog key shows this layer.
     property string key: ""
@@ -161,7 +161,7 @@ Rectangle {
     // not the objectName: each dialog below names itself for tests.
     objectName: "videoCover"
     readonly property bool videoCover: true
-    property real coverRadius: 16
+    property real coverRadius: Theme.studio ? Theme.rCard : 16
 
     // Centred by position, not anchors: the parent is null while closed.
     x: Math.round((dialogHost.width - width) / 2)
@@ -169,16 +169,14 @@ Rectangle {
     width: Math.max(1, Math.min(dialogWidth, dialogHost.width - 24))
     // Never taller than the window: the body scrolls instead of the panel
     // being cut off at the top and bottom of a small window.
-    // Header and footer each carry 16px margins top and bottom (64 in all); the
-    // old +40 left every body 24px short, so short dialogs hid their last row.
     implicitHeight: Math.min(720, dialogHost.height - 24,
-                             header.implicitHeight + bodyScroll.contentHeight + footer.implicitHeight + 64
+                             header.implicitHeight + bodyScroll.contentHeight + footer.implicitHeight + 4 * Theme.dialogEdge + (Theme.studio ? 1 : 0)
                              + (statusNote.visible ? statusNote.implicitHeight + 8 : 0))
     height: implicitHeight
     // Swallow presses on the panel itself so they never reach the scrim
     // below (a passive tap on a control used to close the whole dialog).
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; z: -1 }
-    radius: 16
+    radius: Theme.studio ? Theme.rCard : 16
     color: Theme.dialog
     border.width: 1
     border.color: Theme.stroke2
@@ -190,12 +188,12 @@ Rectangle {
         RowLayout {
             id: header
             Layout.fillWidth: true
-            Layout.margins: 16
-            spacing: 12
+            Layout.margins: Theme.dialogEdge
+            spacing: Theme.panelGap
             Rectangle {
-                implicitWidth: 34; implicitHeight: 34; radius: 10
-                color: Theme.tint(0.06)
-                VIcon { anchors.centerIn: parent; name: dlg.glyph }
+                implicitWidth: Theme.studio ? 22 : 34; implicitHeight: implicitWidth; radius: Theme.studio ? 3 : 10
+                color: Theme.studio ? "transparent" : Theme.tint(0.06)
+                VIcon { anchors.centerIn: parent; name: dlg.glyph; color: Theme.studio ? Theme.accent : Theme.t1 }
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -231,8 +229,8 @@ Rectangle {
             visible: dlg.status.length > 0
             Layout.topMargin: 0
             Layout.bottomMargin: 8
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
+            Layout.leftMargin: Theme.dialogInset
+            Layout.rightMargin: Theme.dialogInset
             text: (dlg.statusBusy ? qsTr("处理中 · ") : "") + dlg.status
         }
 
@@ -240,8 +238,8 @@ Rectangle {
             id: bodyScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
+            Layout.leftMargin: Theme.dialogInset
+            Layout.rightMargin: Theme.dialogInset
             // Very narrow film windows still need access to fixed-width device
             // address and format controls. Keep the header and actions in view.
             contentWidth: dlg.width < 520 ? Math.max(dlg.bodyWidth, dlg.minimumBodyWidth) : dlg.bodyWidth
@@ -259,10 +257,16 @@ Rectangle {
             }
         }
 
+        Rectangle {
+            visible: Theme.studio
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Theme.stroke
+        }
         RowLayout {
             id: footer
             Layout.fillWidth: true
-            Layout.margins: 16
+            Layout.margins: Theme.dialogEdge
             spacing: 8
             Text {
                 objectName: "dialog-foot"
@@ -281,7 +285,7 @@ Rectangle {
                 model: dlg.actions
                 delegate: VButton {
                     required property var modelData
-                    Layout.maximumWidth: Math.max(0, (dlg.width - 32 - Math.max(0, actionButtons.count - 1) * footer.spacing)
+                    Layout.maximumWidth: Math.max(0, (dlg.width - 2 * Theme.dialogEdge - Math.max(0, actionButtons.count - 1) * footer.spacing)
                         / Math.max(1, actionButtons.count))
                     text: modelData.label
                     iconName: modelData.icon || ""

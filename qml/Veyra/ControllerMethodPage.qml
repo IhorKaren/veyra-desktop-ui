@@ -76,7 +76,7 @@ ColumnLayout {
         return choice ? choice.label : qsTr("不转发")
     }
 
-    spacing: 12
+    spacing: Theme.studio ? 6 : 12
 
     function pick(keyboardMode) {
         if (!input) return
@@ -110,7 +110,7 @@ ColumnLayout {
         }
 
         contentItem: RowLayout {
-            spacing: 10
+            spacing: Theme.studio ? 6 : 10
 
             VIcon {
                 Layout.alignment: Qt.AlignTop
@@ -188,7 +188,7 @@ ColumnLayout {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 12
-            spacing: 10
+            spacing: Theme.studio ? 6 : 10
             VIcon { name: "gamepad"; color: Theme.t2 }
             Text {
                 Layout.fillWidth: true
@@ -222,7 +222,7 @@ ColumnLayout {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 12
-            spacing: 10
+            spacing: Theme.studio ? 6 : 10
 
             RowLayout {
                 Layout.fillWidth: true
@@ -439,7 +439,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumHeight: Theme.rowMinHeight
         visible: page.keyboard
-        spacing: 10
+        spacing: Theme.studio ? 6 : 10
 
         Text {
             Layout.fillWidth: true
@@ -518,7 +518,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumHeight: Theme.rowMinHeight
         visible: page.keyboard
-        spacing: 10
+        spacing: Theme.studio ? 6 : 10
 
         Text {
             Layout.fillWidth: true

@@ -72,8 +72,8 @@ DialogLayer {
                 required property var modelData
                 objectName: "preset-row-" + modelData.index
                 Layout.fillWidth: true
-                implicitHeight: 54
-                radius: 12
+                implicitHeight: Theme.studio ? 44 : 54
+                radius: Theme.studio ? Theme.rCard : 12
                 color: Theme.card2
                 border.width: 1
                 border.color: Theme.stroke
@@ -98,7 +98,7 @@ DialogLayer {
                     spacing: 8
                     // .pico
                     Rectangle {
-                        implicitWidth: 30; implicitHeight: 30; radius: 9
+                        implicitWidth: Theme.studio ? 22 : 30; implicitHeight: implicitWidth; radius: Theme.studio ? Theme.rCtl : 9
                         color: Theme.tint(0.05)
                         VIcon { anchors.centerIn: parent; name: modelData.nodeMode ? "nodes" : "layers"; size: 14; color: Theme.t2 }
                     }

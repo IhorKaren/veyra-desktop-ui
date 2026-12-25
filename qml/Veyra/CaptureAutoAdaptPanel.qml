@@ -38,8 +38,8 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: body.implicitHeight + 24
-        radius: 12
+        implicitHeight: body.implicitHeight + (Theme.studio ? 16 : 24)
+        radius: Theme.studio ? Theme.rCard : 12
         color: Theme.card2
         border.width: 1
         border.color: Theme.stroke2
@@ -47,7 +47,7 @@ ColumnLayout {
         ColumnLayout {
             id: body
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Theme.studio ? 8 : 12
             spacing: 8
 
             RowLayout {
@@ -187,7 +187,7 @@ ColumnLayout {
                         objectName: "capture-auto-adapt-plan-" + modelData.id
                         Layout.fillWidth: true
                         implicitHeight: cardBody.implicitHeight + 20
-                        radius: 10
+                        radius: Theme.studio ? Theme.rCard : 10
                         color: modelData.selected ? Theme.accentSoft : Theme.card3
                         border.width: 1
                         border.color: modelData.selected ? Theme.accent : Theme.stroke

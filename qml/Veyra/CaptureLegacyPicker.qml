@@ -17,9 +17,9 @@ Popup {
     height: Math.min(560, Math.max(1, parent ? parent.height - 32 : 480))
     x: parent ? Math.round((parent.width - width) / 2) : 0
     y: parent ? Math.round((parent.height - height) / 2) : 0
-    padding: 18
+    padding: Theme.studio ? Theme.dialogInset : 18
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    background: Rectangle { readonly property bool videoCover: picker.visible; readonly property real coverRadius: 14; color: Theme.bgOuter; radius: 14; border.color: Theme.stroke }
+    background: Rectangle { readonly property bool videoCover: picker.visible; readonly property real coverRadius: Theme.studio ? Theme.rCard : 14; color: Theme.bgOuter; radius: Theme.studio ? Theme.rCard : 14; border.color: Theme.stroke }
 
     function applySearch() {
         const words = search.text.toLowerCase().trim().split(/\s+/).filter(w => w.length)
@@ -35,10 +35,10 @@ Popup {
     Timer { id: searchDelay; interval: 150; onTriggered: picker.applySearch() }
 
     contentItem: ColumnLayout {
-        spacing: 10
+        spacing: Theme.studio ? 6 : 10
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: qsTr("旧版格式列表"); color: Theme.t1; font.family: Theme.fontUi; font.pixelSize: 16; font.bold: true }
+            Text { Layout.fillWidth: true; text: qsTr("旧版格式列表"); color: Theme.t1; font.family: Theme.fontUi; font.pixelSize: Theme.studio ? Theme.fsH2 : 16; font.bold: true }
             VButton { text: qsTr("关闭"); ghost: true; onClicked: picker.close() }
         }
         Text {
@@ -53,7 +53,7 @@ Popup {
             placeholderText: qsTr("搜索，例如：1920 60 NV12")
             color: Theme.t1; placeholderTextColor: Theme.t3
             font.family: Theme.fontUi; font.pixelSize: 12
-            background: Rectangle { color: Theme.tint(0.05); radius: 8; border.color: Theme.stroke }
+            background: Rectangle { color: Theme.tint(0.05); radius: Theme.studio ? Theme.rCtl : 8; border.color: Theme.stroke }
             onTextEdited: searchDelay.restart()
         }
         Text { text: qsTr("%1 / %2 个格式").arg(picker.filtered.length).arg(picker.formats.length); color: Theme.t3; font.pixelSize: 11 }
@@ -77,7 +77,7 @@ Popup {
                     font.family: Theme.fontMono; font.pixelSize: 11
                     elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
                 }
-                background: Rectangle { radius: 6; color: parent.highlighted ? Theme.tint(0.10) : parent.hovered ? Theme.tint(0.05) : "transparent" }
+                background: Rectangle { radius: Theme.studio ? Theme.rCtl : 6; color: parent.highlighted ? Theme.tint(0.10) : parent.hovered ? Theme.tint(0.05) : "transparent" }
                 ToolTip.visible: hovered
                 ToolTip.text: modelData.label
                 onClicked: { picker.selected(modelData.id); picker.close() }

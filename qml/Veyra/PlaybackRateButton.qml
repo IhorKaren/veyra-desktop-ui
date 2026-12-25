@@ -5,7 +5,7 @@ Rectangle {
     id: control
     implicitWidth: 44
     implicitHeight: 28
-    radius: 8
+    radius: Theme.studio ? Theme.rCtl : 8
     visible: veyra.hasSource && !veyra.isCapture && veyra.duration > 0
     enabled: veyra.running
     property real menuBottomLimit: -1

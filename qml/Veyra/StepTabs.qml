@@ -21,8 +21,15 @@ RowLayout {
             Layout.preferredHeight: Theme.rowMinHeight
             enabled: modelData.enabled
             primary: tabs.current === modelData.id
+            ghost: Theme.studio && !primary
+            Accessible.selected: primary
+            Rectangle {
+                visible: Theme.studio && tab.primary
+                anchors.bottom: parent.bottom
+                width: parent.width; height: 2; color: Theme.accent
+            }
             visible: true
-            text: qsTr("%1 %2").arg(modelData.done ? "✓" : String(index + 1)).arg(modelData.label)
+            text: Theme.studio ? modelData.label : qsTr("%1 %2").arg(modelData.done ? "✓" : String(index + 1)).arg(modelData.label)
             Accessible.name: modelData.label
             Accessible.description: !enabled ? (modelData.hint || "") : ""
             tip: !enabled ? (modelData.hint || "") : modelData.label

@@ -312,7 +312,7 @@ Window {
         color: Theme.dialog
         border.width: 1; border.color: Theme.stroke2
         ColumnLayout {
-            anchors.fill: parent; anchors.margins: 12
+            anchors.fill: parent; anchors.margins: Theme.studio ? 8 : 12
             spacing: 7
             Item {
                 Layout.fillWidth: true; implicitHeight: 32
@@ -326,10 +326,10 @@ Window {
                     VIcon { name: "list"; size: 19; color: Theme.accent }
                     Text {
                         text: qsTr("播放列表")
-                        font.family: Theme.fontUi; font.pixelSize: 16; font.weight: Font.DemiBold
+                        font.family: Theme.fontUi; font.pixelSize: Theme.studio ? Theme.fsH2 : 16; font.weight: Font.DemiBold
                         color: Theme.t1
                     }
-                    Text { text: qsTr("%1 项").arg(win.playlist.count); font.pixelSize: 11; color: Theme.t3 }
+                    Text { text: Theme.studio && win.playlist.count === 1 ? "1 item" : qsTr("%1 项").arg(win.playlist.count); font.pixelSize: 11; color: Theme.t3 }
                     Item { Layout.fillWidth: true }
                     VButton {
                         objectName: "playlist-pin"
@@ -460,7 +460,7 @@ Window {
                 ListView {
                     id: list
                     objectName: "playlist-list"
-                    anchors.fill: parent; clip: true; spacing: 4
+                    anchors.fill: parent; clip: true; spacing: Theme.studio ? 1 : 4
                     model: win.playlist
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: VScrollBar { }
@@ -483,7 +483,7 @@ Window {
                             || entryGroup.toLowerCase().indexOf(trimmedQuery) >= 0)
                         objectName: "playlist-row-" + index
                         visible: matchesQuery
-                        width: list.width - 10; height: matchesQuery ? 64 : 0; radius: 9
+                        width: list.width - 10; height: matchesQuery ? (Theme.studio ? 54 : 64) : 0; radius: Theme.studio ? Theme.rCtl : 9
                         color: win.selectedPath === entryPath ? Theme.card3 : entryCurrent ? Theme.accentSoft : rowMouse.containsMouse ? Theme.card2 : "transparent"
                         border.width: 1
                         border.color: win.dragging && win.dragPath === entryPath ? Theme.accent : "transparent"

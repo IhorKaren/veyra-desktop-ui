@@ -27,8 +27,8 @@ DialogLayer {
             delegate: Rectangle {
                 required property var modelData
                 Layout.fillWidth: true
-                implicitHeight: 52
-                radius: 12
+                implicitHeight: Theme.studio ? 44 : 52
+                radius: Theme.studio ? Theme.rCard : 12
                 color: Theme.card2
                 border.width: 1
                 border.color: veyra.selectedAudioTrack === modelData.index ? Theme.accent : Theme.stroke
@@ -36,7 +36,7 @@ DialogLayer {
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     // .trk .bars: the playing track's bars move (M39).
                     VEqBars {
                         objectName: "audio-track-bars-" + modelData.index
@@ -135,6 +135,7 @@ DialogLayer {
                 implicitWidth: 170
                 center: true
                 from: -250; to: 250; value: veyra.audioOffsetMs; enabledControl: veyra.audioSyncMode === 1
+                wheelStep: 10
                 onMoved: veyra.audioOffsetMs = Math.round(value / 10) * 10
             }
         }

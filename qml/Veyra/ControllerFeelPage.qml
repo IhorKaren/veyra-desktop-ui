@@ -31,7 +31,7 @@ ColumnLayout {
     readonly property real stickMagnitude: Math.min(1, Math.hypot(pad.rightX ?? 0, pad.rightY ?? 0))
     readonly property int saturation: Math.round(pad.fullStickPct ?? 0)
 
-    spacing: 12
+    spacing: Theme.studio ? 6 : 12
 
     function requestReset() {
         if (input) dialogs.resetConfirm.open()
@@ -287,7 +287,7 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         visible: !page.advanced
-        spacing: 12
+        spacing: Theme.studio ? 6 : 12
 
         ToggleRow {
             label: qsTr("鼠标控右摇杆")
@@ -418,7 +418,7 @@ ColumnLayout {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: 8
-                spacing: 10
+                spacing: Theme.studio ? 6 : 10
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -670,7 +670,7 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         visible: page.advanced
-        spacing: 12
+        spacing: Theme.studio ? 6 : 12
         ToggleRow {
             label: qsTr("键鼠控制时降低延迟")
             setting: "consoleLowLatency"
@@ -735,7 +735,7 @@ ColumnLayout {
             onOpened: keepSettings.forceActiveFocus()
             background: Rectangle { radius: Theme.rCard; color: Theme.card; border.color: Theme.stroke2 }
             contentItem: ColumnLayout {
-                spacing: 12
+                spacing: Theme.studio ? 6 : 12
                 Hint { text: qsTr("恢复当前档案的默认鼠标手感？"); color: Theme.t1; font.pixelSize: Theme.fsBody }
                 RowLayout {
                     Layout.fillWidth: true

@@ -3,8 +3,10 @@ import QtQuick.Layouts
 import QtQuick.Window
 
 // Shared by list and node inspectors: the bridge selects the actual Color node.
-ColumnLayout {
+StudioEditorGrid {
     id: panel
+    objectName: "studio-color-grid"
+    maxColumns: compact ? 1 : 3
     required property var api
     readonly property var state:api.colourState
     property bool originalHeld: false
@@ -28,7 +30,6 @@ ColumnLayout {
     readonly property var light:["exposure","contrast","highlights","shadows","whites","blacks"]
     readonly property var colour:["temperature","tint","vibrance","saturation"]
     readonly property var parametric:["paramHighlights","paramLights","paramDarks","paramShadows","splitHighlights","splitMidtones","splitShadows"]
-    spacing:6
     Gradient {id:temperatureTrack;orientation:Gradient.Horizontal
         GradientStop {position:0;color:"#4F8BFF"}
         GradientStop {position:0.5;color:"#DDDDDD"}
@@ -65,8 +66,8 @@ ColumnLayout {
         property alias text: field.text
         property string placeholder: ""
         signal accepted()
-        implicitHeight: Math.max(30, placeholderLabel.implicitHeight + 8)
-        radius: 9
+        implicitHeight: Math.max(Theme.fieldHeight, placeholderLabel.implicitHeight + 8)
+        radius: Theme.studio ? Theme.rCtl : 9
         color: Theme.tint(0.04)
         border.width: 1
         border.color: field.activeFocus ? Theme.accent : Theme.stroke
@@ -100,13 +101,17 @@ ColumnLayout {
                 readonly property string key:rows.keys[index]
                 readonly property var spec:panel.descriptor(key)
                 Layout.fillWidth:true
-                implicitHeight: Math.max(Theme.rowMinHeight, parameterLabel.implicitHeight + 6)
-                Text {
+                readonly property bool wideRail: Theme.studio && width < 500
+                readonly property real labelHeight: Math.max(parameterLabel.implicitHeight, parameterValue.implicitHeight)
+                implicitHeight: wideRail ? labelHeight + paramSlider.implicitHeight + 2
+                                         : Math.max(Theme.rowMinHeight, parameterLabel.implicitHeight + 6)
+                StudioParameterLabel {
                     id: parameterLabel
+                    slider: paramSlider
                     anchors.left: parent.left
-                    anchors.right: paramSlider.left
+                    anchors.right: parent.wideRail ? parameterValue.left : paramSlider.left
                     anchors.rightMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: ((parent.wideRail ? parent.labelHeight : parent.height) - height) / 2
                     text:spec.label;color:Theme.t2
                     font.family:Theme.fontUi;font.pixelSize:Theme.fsBody
                     wrapMode:Text.Wrap
@@ -114,12 +119,19 @@ ColumnLayout {
                 VSlider {
                     id:paramSlider
                     objectName:"colour-param-"+key
+                    labelReset: true
+                    presetValue: {
+                        let source = reference.colors?.find(c => c.index === panel.state.index)
+                        for (const part of key.split(".")) source = source?.[part]
+                        return source
+                    }
                     valueFromModel:true
                     resettable:true;defaultValue:spec.defaultValue
-                    anchors.right: parameterValue.left
-                    anchors.rightMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(150, parent.width * 0.5)
+                    anchors.right: parent.wideRail ? parent.right : parameterValue.left
+                    anchors.rightMargin: parent.wideRail ? 0 : 12
+                    y: parent.wideRail ? parent.labelHeight : (parent.height - height) / 2
+                    implicitHeight: parent.wideRail ? 16 : 20
+                    width: parent.wideRail ? parent.width : Math.min(150, parent.width * 0.5)
                     from:spec.min;to:spec.max;center:from<0&&to>0
                     showCenterFill:true
                     Accessible.name:spec.label
@@ -127,12 +139,14 @@ ColumnLayout {
                     trackGradient:key==="temperature"?temperatureTrack:key==="tint"?tintTrack:
                         key==="vibrance"?vibranceTrack:key==="saturation"||key==="calibrationHue.0"?saturationTrack:
                         key==="calibrationHue.1"?greenCalibrationTrack:key==="calibrationHue.2"?blueCalibrationTrack:null
+                    wheelStep: spec.step
+                    inputDecimals: spec.step < 1 ? 2 : 0
                     onMoved:value=>panel.api.setColourParameter(key,Math.round(value/spec.step)*spec.step)
                 }
                 VSliderValue {
                     id: parameterValue
                     anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: ((parent.wideRail ? parent.labelHeight : parent.height) - height) / 2
                     width: Math.max(40, implicitWidth)
                     slider:paramSlider
                     text:panel.valueFor(key).toFixed(spec.step<1?2:0)
@@ -140,190 +154,200 @@ ColumnLayout {
             }
         }
     }
-    // color.js .ctop: the 调色 switch with its note, then the tool row -
-    // undo / redo / copy / paste on the left, 按住看原图 and 一键还原 on the right.
-    Rectangle {
-        id: colourTop
-        objectName:"colour-top"
-        visible:!panel.compact
-        Layout.fillWidth:true
-        implicitHeight:topCol.implicitHeight+10
-        radius:12
-        color:Theme.card2
-        border.width:1
-        border.color:Theme.stroke
-        property real motionDy:0
-        transform:Translate {y:colourTop.motionDy}
-        // The tool row at its full labels. A layout whose children need more than
-        // its width grows past its anchors, which pushed the 调色 switch out of the
-        // card once the inspector scrollbar took its gutter (field report 2026-10-05,
-        // 125-150 % scale); narrower than this, 一键还原 keeps only its icon.
-        TextMetrics {id:holdMetrics;font.family:Theme.fontUi;font.pixelSize:Theme.fsBody;font.weight:Font.Medium;text:qsTr("按住看原图")}
-        TextMetrics {id:resetMetrics;font.family:Theme.fontUi;font.pixelSize:Theme.fsBody;font.weight:Font.Medium;text:qsTr("一键还原")}
-        readonly property bool compactTools:topCol.width<4*28+5*2+holdMetrics.advanceWidth+resetMetrics.advanceWidth+2*47+8
-        ColumnLayout {
-            id:topCol
-            anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
-            anchors.leftMargin:12;anchors.rightMargin:12;anchors.topMargin:2
-            spacing:2
-            RowLayout {
-                Layout.fillWidth:true
-                Layout.minimumHeight:44
-                spacing:10
-                ColumnLayout {
-                    Layout.fillWidth:true
-                    spacing:2
-                    Text {
-                        text:panel.state.index<0?qsTr("没有调色节点"):veyra.nodeMode===1?qsTr("调色 · 实例 ")+(panel.state.index+1):qsTr("调色")
-                        color:Theme.t1;font.family:Theme.fontUi;font.pixelSize:13
-                        font.weight:Font.DemiBold;font.variableAxes:Theme.axesDemiBold
-                    }
-                    Text {
-                        Layout.fillWidth:true
-                        text:panel.state.enabled?qsTr("关闭时这条链路不存在，零开销"):qsTr("已关闭 · 参数保留但不生效")
-                        color:Theme.t3;font.family:Theme.fontUi;font.pixelSize:11
-                        wrapMode:Text.Wrap
-                    }
-                }
-                VSwitch {objectName:"colour-master";checked:panel.state.enabled;onToggled:checked=>panel.api.colorEnabled=checked}
-            }
-            RowLayout {
-                objectName:"colour-tools"
-                Layout.fillWidth:true
-                Layout.bottomMargin:6
-                spacing:2
-                VButton {
-                    objectName:"colour-undo"
-                    icon:true;ghost:true;iconName:"undo";implicitWidth:28;implicitHeight:28
-                    tip:qsTr("撤销");enabled:panel.api.colourCanUndo
-                    onClicked:panel.api.colourUndo()
-                }
-                VButton {
-                    objectName:"colour-redo"
-                    icon:true;ghost:true;iconName:"refresh";implicitWidth:28;implicitHeight:28
-                    tip:qsTr("重做");enabled:panel.api.colourCanRedo
-                    onClicked:panel.api.colourRedo()
-                }
-                VButton {
-                    objectName:"colour-copy"
-                    icon:true;ghost:true;iconName:"copy";implicitWidth:28;implicitHeight:28
-                    tip:qsTr("复制调色参数");enabled:panel.state.index>=0
-                    onClicked:panel.api.colourCopy()
-                }
-                VButton {
-                    objectName:"colour-paste"
-                    icon:true;ghost:true;iconName:"import";implicitWidth:28;implicitHeight:28
-                    tip:qsTr("粘贴调色参数");enabled:panel.api.colourCanPaste&&panel.state.index>=0
-                    onClicked:panel.api.colourPaste()
-                }
-                Item {Layout.fillWidth:true}
-                VButton {
-                    objectName:"colour-original-hold"
-                    implicitHeight:28
-                    iconName:"eye"
-                    text:panel.originalHeld?qsTr("松开恢复"):qsTr("按住看原图")
-                    Accessible.name:qsTr("按住查看原图，松开恢复增强画面")
-                    MouseArea {
-                        anchors.fill:parent
-                        acceptedButtons:Qt.LeftButton
-                        onPressed:panel.originalHeld=true
-                        onReleased:panel.originalHeld=false
-                        onCanceled:panel.originalHeld=false
-                    }
-                }
-                VButton {
-                    objectName:"colour-reset-all"
-                    implicitHeight:28
-                    ghost:true;iconName:"reset"
-                    icon:colourTop.compactTools
-                    text:icon?"":qsTr("一键还原")
-                    tip:icon?qsTr("一键还原"):""
-                    Accessible.name:qsTr("一键还原")
-                    onClicked:panel.api.resetColourGroup(-1)
-                }
-            }
-        }
-    }
-    VRow {
+    ColumnLayout {
+        Layout.alignment: Qt.AlignTop
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.leftMargin: Theme.studio ? Theme.editorInset : 0
+        Layout.rightMargin: Theme.studio ? Theme.editorInset : 0
         visible: !panel.compact
-        label: qsTr("调色位置")
-        VSeg {
-            objectName: "colour-nr-placement"
-            options: [{id:"pre",label:qsTr("NR 前")},{id:"post",label:qsTr("NR 后")}]
-            current: panel.state.afterNr ? "post" : "pre"
-            onPicked: id => panel.api.setColourAfterNr(id === "post")
-        }
-    }
-    // Colour presets: one Color node's settings (ColorLookStore), not the
-    // whole-chain presets. Applying one replaces this instance only.
-    VRow {
-        visible:!panel.compact
-        label:qsTr("颜色预设")
-        VSelect {
-            objectName:"colour-look-select"
-            implicitWidth:170
-            value:panel.api.colourLooks.length?qsTr("应用预设…"):qsTr("暂无颜色预设")
-            options:panel.api.colourLooks.map(l=>({id:String(l.index),label:l.name+(l.lut?" · LUT":"")}))
-            onPicked:id=>panel.api.applyColourLook(Number(id))
-        }
-    }
-    RowLayout {
-        visible:!panel.compact
-        Layout.fillWidth:true
-        spacing:6
-        NameField {
-            id:lookName
-            objectName:"colour-look-name"
+        spacing: Theme.studio ? 3 : 6
+        // color.js .ctop: the 调色 switch with its note, then the tool row -
+        // undo / redo / copy / paste on the left, 按住看原图 and 一键还原 on the right.
+        Rectangle {
+            id: colourTop
+            objectName:"colour-top"
+            visible:!panel.compact
             Layout.fillWidth:true
-            placeholder:qsTr("新预设名称")
-            onAccepted:saveLook.clicked()
-        }
-        VButton {
-            id:saveLook
-            objectName:"colour-look-save"
-            text:qsTr("保存")
-            enabled:lookName.text.trim().length>0&&panel.state.index>=0
-            onClicked:{
-                const name=lookName.text.trim()
-                const exists=panel.api.colourLooks.some(l=>l.name===name)
-                const save=()=>{ if(panel.api.saveColourLook(name,exists))lookName.text="" }
-                // Saving under an existing name replaces that preset: ask first.
-                if(exists)lookConfirm.ask(qsTr("覆盖颜色预设「%1」？").arg(name),qsTr("原有的同名预设会被替换，无法撤销。"),qsTr("覆盖"),save)
-                else save()
-            }
-        }
-        VButton {
-            id:lookMore
-            objectName:"colour-look-more"
-            text:qsTr("管理");ghost:true
-            Accessible.name:qsTr("颜色预设 · 导入/导出/删除")
-            onClicked:lookMenu.openAt(lookMore,"down")
-        }
-        VMenu {
-            id:lookMenu
-            title:qsTr("颜色预设")
-            items:[{act:"import",label:qsTr("导入 .vpcolor…"),icon:"import"}]
-                .concat(panel.api.colourLooks.map(l=>({act:"export",look:l.index,label:qsTr("导出「")+l.name+"」…",icon:"upload"})))
-                .concat(panel.api.colourLooks.map(l=>({act:"delete",look:l.index,label:qsTr("删除「")+l.name+"」",icon:"trash"})))
-            onPicked:(i,item)=>{
-                if(item.act==="import")panel.api.importColourLookDialog()
-                else if(item.act==="export")panel.api.exportColourLookDialog(item.look)
-                else if(item.act==="delete"){
-                    const look=panel.api.colourLooks.find(l=>l.index===item.look)
-                    lookConfirm.askRemove(qsTr("颜色预设「%1」").arg(look?look.name:""),
-                        qsTr("预设文件会被删除，无法撤销。"),()=>panel.api.deleteColourLook(item.look))
+            implicitHeight:topCol.implicitHeight+10
+            radius: Theme.studio ? 0 : 12
+            color: Theme.studio ? "transparent" : Theme.card2
+            border.width: Theme.studio ? 0 : 1
+            border.color:Theme.stroke
+            property real motionDy:0
+            transform:Translate {y:colourTop.motionDy}
+            // The tool row at its full labels. A layout whose children need more than
+            // its width grows past its anchors, which pushed the 调色 switch out of the
+            // card once the inspector scrollbar took its gutter (field report 2026-10-05,
+            // 125-150 % scale); narrower than this, 一键还原 keeps only its icon.
+            TextMetrics {id:holdMetrics;font.family:Theme.fontUi;font.pixelSize:Theme.fsBody;font.weight:Font.Medium;text:qsTr("按住看原图")}
+            TextMetrics {id:resetMetrics;font.family:Theme.fontUi;font.pixelSize:Theme.fsBody;font.weight:Font.Medium;text:qsTr("一键还原")}
+            readonly property bool compactTools:topCol.width<4*28+5*2+holdMetrics.advanceWidth+resetMetrics.advanceWidth+2*47+8
+            ColumnLayout {
+                id:topCol
+                anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top
+                anchors.leftMargin:Theme.studio ? 0 : 12;anchors.rightMargin:anchors.leftMargin;anchors.topMargin:2
+                spacing:2
+                RowLayout {
+                    Layout.fillWidth:true
+                    Layout.minimumHeight: Theme.studio ? 28 : 44
+                    spacing:10
+                    ColumnLayout {
+                        Layout.fillWidth:true
+                        spacing:2
+                        Text {
+                            text:panel.state.index<0?qsTr("没有调色节点"):veyra.nodeMode===1?qsTr("调色 · 实例 ")+(panel.state.index+1):qsTr("调色")
+                            color:Theme.t1;font.family:Theme.fontUi;font.pixelSize:13
+                            font.weight:Font.DemiBold;font.variableAxes:Theme.axesDemiBold
+                        }
+                        Text {
+                            Layout.fillWidth:true
+                            visible: !Theme.studio || !panel.state.enabled
+                            text:panel.state.enabled?qsTr("关闭时这条链路不存在，零开销"):qsTr("已关闭 · 参数保留但不生效")
+                            color:Theme.t3;font.family:Theme.fontUi;font.pixelSize:11
+                            wrapMode:Text.Wrap
+                        }
+                    }
+                    VSwitch {objectName:"colour-master";checked:panel.state.enabled;onToggled:checked=>panel.api.colorEnabled=checked}
+                }
+                RowLayout {
+                    objectName:"colour-tools"
+                    Layout.fillWidth:true
+                    Layout.bottomMargin:6
+                    spacing:2
+                    VButton {
+                        objectName:"colour-undo"
+                        icon:true;ghost:true;iconName:"undo";implicitWidth:28;implicitHeight:28
+                        tip:qsTr("撤销");enabled:panel.api.colourCanUndo
+                        onClicked:panel.api.colourUndo()
+                    }
+                    VButton {
+                        objectName:"colour-redo"
+                        icon:true;ghost:true;iconName:"refresh";implicitWidth:28;implicitHeight:28
+                        tip:qsTr("重做");enabled:panel.api.colourCanRedo
+                        onClicked:panel.api.colourRedo()
+                    }
+                    VButton {
+                        objectName:"colour-copy"
+                        icon:true;ghost:true;iconName:"copy";implicitWidth:28;implicitHeight:28
+                        tip:qsTr("复制调色参数");enabled:panel.state.index>=0
+                        onClicked:panel.api.colourCopy()
+                    }
+                    VButton {
+                        objectName:"colour-paste"
+                        icon:true;ghost:true;iconName:"import";implicitWidth:28;implicitHeight:28
+                        tip:qsTr("粘贴调色参数");enabled:panel.api.colourCanPaste&&panel.state.index>=0
+                        onClicked:panel.api.colourPaste()
+                    }
+                    Item {Layout.fillWidth:true}
+                    VButton {
+                        objectName:"colour-original-hold"
+                        implicitHeight:28
+                        iconName:"eye"
+                        text:panel.originalHeld?qsTr("松开恢复"):qsTr("按住看原图")
+                        Accessible.name:qsTr("按住查看原图，松开恢复增强画面")
+                        MouseArea {
+                            anchors.fill:parent
+                            acceptedButtons:Qt.LeftButton
+                            onPressed:panel.originalHeld=true
+                            onReleased:panel.originalHeld=false
+                            onCanceled:panel.originalHeld=false
+                        }
+                    }
+                    VButton {
+                        objectName:"colour-reset-all"
+                        implicitHeight:28
+                        ghost:true;iconName:"reset"
+                        icon:colourTop.compactTools
+                        text:icon?"":qsTr("一键还原")
+                        tip:icon?qsTr("一键还原"):""
+                        Accessible.name:qsTr("一键还原")
+                        onClicked:panel.api.resetColourGroup(-1)
+                    }
                 }
             }
         }
-        // Over the whole window: this panel also sits inside small node cards.
-        // The hidden holder keeps the box out of this layout until it is reparented.
-        Item {
-            visible:false
-            VConfirm {
-                id:lookConfirm
-                objectName:"colour-look-confirm"
-                parent:panel.Window.window?panel.Window.window.contentItem:null
-                glyph:"trash"
+        VRow {
+            visible: !panel.compact
+            label: qsTr("调色位置")
+            VSeg {
+                objectName: "colour-nr-placement"
+                options: [{id:"pre",label:qsTr("NR 前")},{id:"post",label:qsTr("NR 后")}]
+                current: panel.state.afterNr ? "post" : "pre"
+                onPicked: id => panel.api.setColourAfterNr(id === "post")
+            }
+        }
+        // Colour presets: one Color node's settings (ColorLookStore), not the
+        // whole-chain presets. Applying one replaces this instance only.
+        VRow {
+            visible:!panel.compact
+            label:qsTr("颜色预设")
+            VSelect {
+                objectName:"colour-look-select"
+                implicitWidth:170
+                value:panel.api.colourLooks.length?qsTr("应用预设…"):qsTr("暂无颜色预设")
+                options:panel.api.colourLooks.map(l=>({id:String(l.index),label:l.name+(l.lut?" · LUT":"")}))
+                onPicked:id=>panel.api.applyColourLook(Number(id))
+            }
+        }
+        RowLayout {
+            visible:!panel.compact
+            Layout.fillWidth:true
+            spacing:6
+            NameField {
+                id:lookName
+                objectName:"colour-look-name"
+                Layout.fillWidth:true
+                placeholder:qsTr("新预设名称")
+                onAccepted:saveLook.clicked()
+            }
+            VButton {
+                id:saveLook
+                objectName:"colour-look-save"
+                text:qsTr("保存")
+                enabled:lookName.text.trim().length>0&&panel.state.index>=0
+                onClicked:{
+                    const name=lookName.text.trim()
+                    const exists=panel.api.colourLooks.some(l=>l.name===name)
+                    const save=()=>{ if(panel.api.saveColourLook(name,exists))lookName.text="" }
+                    // Saving under an existing name replaces that preset: ask first.
+                    if(exists)lookConfirm.ask(qsTr("覆盖颜色预设「%1」？").arg(name),qsTr("原有的同名预设会被替换，无法撤销。"),qsTr("覆盖"),save)
+                    else save()
+                }
+            }
+            VButton {
+                id:lookMore
+                objectName:"colour-look-more"
+                text:qsTr("管理");ghost:true
+                Accessible.name:qsTr("颜色预设 · 导入/导出/删除")
+                onClicked:lookMenu.openAt(lookMore,"down")
+            }
+            VMenu {
+                id:lookMenu
+                title:qsTr("颜色预设")
+                items:[{act:"import",label:qsTr("导入 .vpcolor…"),icon:"import"}]
+                    .concat(panel.api.colourLooks.map(l=>({act:"export",look:l.index,label:qsTr("导出「")+l.name+"」…",icon:"upload"})))
+                    .concat(panel.api.colourLooks.map(l=>({act:"delete",look:l.index,label:qsTr("删除「")+l.name+"」",icon:"trash"})))
+                onPicked:(i,item)=>{
+                    if(item.act==="import")panel.api.importColourLookDialog()
+                    else if(item.act==="export")panel.api.exportColourLookDialog(item.look)
+                    else if(item.act==="delete"){
+                        const look=panel.api.colourLooks.find(l=>l.index===item.look)
+                        lookConfirm.askRemove(qsTr("颜色预设「%1」").arg(look?look.name:""),
+                            qsTr("预设文件会被删除，无法撤销。"),()=>panel.api.deleteColourLook(item.look))
+                    }
+                }
+            }
+            // Over the whole window: this panel also sits inside small node cards.
+            // The hidden holder keeps the box out of this layout until it is reparented.
+            Item {
+                visible:false
+                VConfirm {
+                    id:lookConfirm
+                    objectName:"colour-look-confirm"
+                    parent:panel.Window.window?panel.Window.window.contentItem:null
+                    glyph:"trash"
+                }
             }
         }
     }
@@ -333,6 +357,8 @@ ColumnLayout {
             id: section
             required property int index
             objectName:"colour-section-"+index
+            Layout.alignment: Qt.AlignTop
+            Layout.minimumWidth: 0
             Layout.fillWidth:true
             title:panel.sections[index];glyph:"palette";hue:"#E0C341"
             summary:panel.compact?panel.sectionCounts[index]+qsTr(" 项"):""
@@ -345,7 +371,7 @@ ColumnLayout {
                     objectName:"colour-bypass-"+section.index
                     visible:section.index<7
                     icon:true;iconName:section.bypassed?"eyeoff":"eye"
-                    ghost:true;implicitWidth:24;implicitHeight:24;radius:7
+                    ghost:true;implicitWidth:24;implicitHeight:24;radius:Theme.studio ? Theme.rCtl : 7
                     Accessible.name:panel.sections[section.index]+(section.bypassed?qsTr(" · 恢复"):qsTr(" · 旁路"))
                     onClicked:panel.api.setColourOption("groupBypassMask",panel.state.groupBypassMask^(1<<section.index))
                 }
@@ -366,6 +392,7 @@ ColumnLayout {
             }
             Text {
                 Layout.fillWidth:true;visible:section.index===1
+                font.family: Theme.fontUi
                 text:qsTr("色温为相对值；采集卡没有拍摄白平衡。")
                 color:Theme.t3;font.pixelSize:11;wrapMode:Text.WordWrap
             }
@@ -411,6 +438,8 @@ ColumnLayout {
                             hue:panel.state.grading[index].hue
                             saturation:panel.state.grading[index].saturation
                             luminance:panel.state.grading[index].luminance
+                            presetLuminance: Theme.studio ? panel.api.studioState?.reference?.colors
+                                ?.find(c => c.index === panel.state.index)?.grading?.[index]?.luminance : undefined
                             onEdited:(h,s,l)=>panel.api.setColourWheel(index,h,s,l)
                         }
                     }

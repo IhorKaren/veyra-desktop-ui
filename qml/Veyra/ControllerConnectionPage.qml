@@ -150,7 +150,7 @@ ColumnLayout {
     readonly property bool primaryEnabled: !!bridge && !connecting && !occupation && phase !== "pin"
         && (!xbox || !!xboxModel) && (!xbox || !xboxState.signedIn || paired) && (!showPairForm || pairReady)
 
-    spacing: 12
+    spacing: Theme.studio ? 6 : 12
 
     function prepare() {
         if (xbox) {
@@ -353,7 +353,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumHeight: Theme.rowMinHeight
         visible: page.captureOnly
-        spacing: 10
+        spacing: Theme.studio ? 6 : 10
         PanelText {
             text: page.xbox ? qsTr("用远程游玩控制 Xbox") : qsTr("用远程游玩控制 PS5")
             color: Theme.t1
@@ -657,7 +657,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.minimumHeight: Theme.rowMinHeight
         visible: page.control.available === true && (!page.captureOnly || page.enabledForCapture)
-        spacing: 10
+        spacing: Theme.studio ? 6 : 10
 
         ColumnLayout {
             Layout.fillWidth: true

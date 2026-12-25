@@ -464,7 +464,7 @@ DialogLayer {
             objectName: "live-subtitle-preview"
             Layout.fillWidth: true
             implicitHeight: Math.max(92, sample.contentHeight + 22)
-            radius: 10
+            radius: Theme.studio ? Theme.rCard : 10
             color: Theme.videoBlack
             border.width: 1
             border.color: Theme.stroke

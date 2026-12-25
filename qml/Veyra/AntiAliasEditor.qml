@@ -62,6 +62,7 @@ ColumnLayout {
             resettable: true; defaultValue: 0.08
             from: 0.02; to: 0.30
             value: editor.params.mlaaThreshold ?? 0.08
+            presetValue: reference.aa?.mlaaThreshold
             onMoved: value => editor.edited("mlaaThreshold", Math.round(value * 100) / 100)
         }
     }
@@ -76,6 +77,8 @@ ColumnLayout {
             resettable: true; defaultValue: 1
             from: 0; to: 1
             value: editor.params.mlaaStrength ?? 1
+            presetValue: reference.aa?.mlaaStrength
+            wheelStep: 0.05
             onMoved: value => editor.edited("mlaaStrength", Math.round(value * 20) / 20)
         }
     }
@@ -102,6 +105,8 @@ ColumnLayout {
             resettable: true; defaultValue: editor.temporal === 2 ? 0.75 : 0.5
             from: 0; to: 0.95
             value: editor.params.historyWeight ?? 0.5
+            presetValue: reference.aa?.historyWeight
+            wheelStep: 0.05
             onMoved: value => editor.edited("historyWeight", Math.round(value * 20) / 20)
         }
     }
@@ -117,6 +122,8 @@ ColumnLayout {
             resettable: true; defaultValue: 8
             from: 0; to: 32
             value: editor.params.historyRejection ?? 8
+            presetValue: reference.aa?.historyRejection
+            wheelStep: 0.5
             onMoved: value => editor.edited("historyRejection", Math.round(value * 2) / 2)
         }
     }

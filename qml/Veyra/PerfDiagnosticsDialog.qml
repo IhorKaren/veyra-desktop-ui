@@ -13,10 +13,10 @@ Popup {
     // Implicit, not explicit, size: a window popup re-sizes itself from its
     // implicit size when it is opened again, which would drop a width binding.
     implicitWidth: Math.min(560, parent ? parent.width - 32 : 560)
-    implicitHeight: body.implicitHeight + 36
+    implicitHeight: body.implicitHeight + 2 * padding
     x: parent ? (parent.width - width) / 2 : 0
     y: parent ? (parent.height - height) / 2 : 0
-    padding: 18
+    padding: Theme.studio ? Theme.dialogInset : 18
     modal: true
     dim: true
     focus: true
@@ -43,8 +43,8 @@ Popup {
 
     background: Rectangle {
         objectName: "videoCover"
-        property real coverRadius: 16
-        radius: 16; color: Theme.dialog
+        property real coverRadius: Theme.studio ? Theme.rCard : 16
+        radius: Theme.studio ? Theme.rCard : 16; color: Theme.dialog
         border.width: 1; border.color: Theme.stroke2
     }
 
@@ -53,7 +53,7 @@ Popup {
         // Wrapped texts below use preferredWidth 0 so their single-line width
         // never widens the dialog; the body takes the popup's width.
         width: dialog.availableWidth
-        spacing: 14
+        spacing: Theme.studio ? 8 : 14
 
         Text {
             text: qsTr("性能诊断")
@@ -64,7 +64,7 @@ Popup {
         ColumnLayout {
             visible: dialog.state === "idle"
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Theme.studio ? 6 : 12
             Text {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
@@ -74,7 +74,7 @@ Popup {
             }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: Theme.studio ? 6 : 10
                 Text { text: qsTr("时长"); color: Theme.t1; font.family: Theme.fontUi; font.pixelSize: Theme.fsBody }
                 VSeg {
                     objectName: "perf-diagnostics-minutes"
@@ -104,15 +104,15 @@ Popup {
         ColumnLayout {
             visible: dialog.state === "recording"
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Theme.studio ? 6 : 10
             Text {
                 text: qsTr("记录中 %1 / %2").arg(dialog.clock(dialog.diag ? dialog.diag.elapsedSeconds : 0))
                                           .arg(dialog.clock(dialog.diag ? dialog.diag.durationSeconds : 0))
-                color: Theme.t1; font.family: Theme.fontMono; font.pixelSize: 18
+                color: Theme.t1; font.family: Theme.fontMono; font.pixelSize: Theme.studio ? Theme.fsH2 : 18
             }
             Rectangle {
                 Layout.fillWidth: true
-                height: 4; radius: 2; color: Theme.stroke2
+                height: Theme.studio ? 2 : 4; radius: 2; color: Theme.stroke2
                 Rectangle {
                     height: parent.height; radius: 2; color: Theme.accent
                     width: parent.width * (dialog.diag && dialog.diag.durationSeconds > 0
@@ -131,7 +131,7 @@ Popup {
         // --- analysing -----------------------------------------------------
         RowLayout {
             visible: dialog.state === "analyzing"
-            spacing: 10
+            spacing: Theme.studio ? 6 : 10
             VSpinner { size: 22 }
             Text { text: qsTr("正在分析并打包，通常需要几秒到半分钟…"); color: Theme.t2; font.family: Theme.fontUi; font.pixelSize: Theme.fsBody }
         }
@@ -140,7 +140,7 @@ Popup {
         ColumnLayout {
             visible: dialog.state === "done" || dialog.state === "failed"
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Theme.studio ? 6 : 10
             Text {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
@@ -164,7 +164,7 @@ Popup {
                 visible: !!(dialog.diag && dialog.diag.scanoutSummary && dialog.diag.scanoutSummary.hasData)
                 Layout.fillWidth: true
                 implicitHeight: scanoutColumn.implicitHeight + 18
-                radius: 10
+                radius: Theme.studio ? Theme.rCard : 10
                 color: Theme.card2
                 Rectangle {
                     width: 3; radius: 1.5
@@ -193,7 +193,7 @@ Popup {
                             visible: !!(dialog.scanout.verdictText && dialog.scanout.verdictText.length > 0)
                             implicitWidth: scanoutBadgeText.implicitWidth + 14
                             implicitHeight: Theme.tagHeight
-                            radius: 6
+                            radius: Theme.studio ? Theme.rCtl : 6
                             color: dialog.scanoutBadgeBg(dialog.scanout.verdict || "")
                             Layout.alignment: Qt.AlignVCenter
                             Text {
@@ -240,7 +240,7 @@ Popup {
                     required property var modelData
                     Layout.fillWidth: true
                     implicitHeight: findingColumn.implicitHeight + 20
-                    radius: 10
+                    radius: Theme.studio ? Theme.rCard : 10
                     color: Theme.card2
                     Rectangle { width: 3; radius: 1.5; anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 8 }
                                 color: dialog.severityColor(modelData.severity) }

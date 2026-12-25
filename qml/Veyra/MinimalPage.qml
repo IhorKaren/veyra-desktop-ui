@@ -92,8 +92,8 @@ VPage {
             anchors.centerIn: parent
             width: openingRow.implicitWidth + 32
             height: 40
-            radius: height / 2
-            color: Theme.shade(22, 22, 26, 0.92)
+            radius: Theme.studio ? Theme.rCtl : height / 2
+            color: Theme.studio ? Theme.popover : Theme.shade(22, 22, 26, 0.92)
             border.width: 1
             border.color: Theme.stroke2
             Row {
@@ -126,7 +126,7 @@ VPage {
             width: bufferingRow.implicitWidth + 32
             height: Math.max(40, bufferingText.height + 20)
             radius: coverRadius
-            color: Theme.shade(22, 22, 26, 0.92)
+            color: Theme.studio ? Theme.popover : Theme.shade(22, 22, 26, 0.92)
             border.width: 1
             border.color: Theme.stroke2
             Row {

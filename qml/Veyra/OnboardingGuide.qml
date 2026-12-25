@@ -250,7 +250,7 @@ Popup {
             Rectangle {
                 anchors.fill: parent
                 color: "transparent"
-                radius: 7
+                radius: Theme.studio ? Theme.rCtl : 7
                 border.width: 1
                 border.color: Theme.accent
             }
@@ -259,7 +259,7 @@ Popup {
                 anchors.fill: parent
                 anchors.margins: -2
                 color: "transparent"
-                radius: 9
+                radius: Theme.studio ? Theme.rCtl : 9
                 border.width: 2
                 border.color: Theme.accent
                 opacity: Theme.reduced ? 0.72 : 0.34
@@ -282,7 +282,7 @@ Popup {
             width: guide.placement.width
             readonly property bool compact: guide.placement.limit < 130
             height: Math.min(guide.placement.limit, card.implicitHeight + 2 * card.anchors.topMargin)
-            radius: 12
+            radius: Theme.studio ? Theme.rCard : 12
             color: Theme.dialog
             border.width: 1
             border.color: Theme.stroke2

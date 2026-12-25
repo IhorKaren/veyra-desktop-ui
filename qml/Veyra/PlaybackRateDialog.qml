@@ -10,10 +10,10 @@ Popup {
     // independent popup accepts keyboard focus and cannot be cut off by its mask.
     popupType: Popup.Window
     width: Math.min(360, parent ? parent.width-32 : 360)
-    height: body.implicitHeight+32
+    height: body.implicitHeight + 2 * padding
     x: parent ? (parent.width-width)/2 : 0
     y: parent ? (parent.height-height)/2 : 0
-    padding: 16
+    padding: Theme.studio ? Theme.dialogInset : 16
     modal: true
     dim: true
     focus: true
@@ -33,13 +33,13 @@ Popup {
     }
     background: Rectangle {
         objectName: "videoCover"
-        property real coverRadius: 16
-        radius: 16; color: Theme.dialog
+        property real coverRadius: Theme.studio ? Theme.rCard : 16
+        radius: Theme.studio ? Theme.rCard : 16; color: Theme.dialog
         border.width: 1; border.color: Theme.stroke2
     }
     contentItem: ColumnLayout {
         id: body
-        spacing: 14
+        spacing: Theme.studio ? 8 : 14
         Text { text: qsTr("自定义播放速度"); color: Theme.t1; font.family: Theme.fontUi; font.pixelSize: Theme.fsH2; font.weight: Font.DemiBold }
         Text { text: qsTr("范围 0.25～4.00 倍，保持原有音调"); color: Theme.t2; font.family: Theme.fontUi; font.pixelSize: Theme.fsBody }
         Basic.TextField {
@@ -47,10 +47,10 @@ Popup {
             objectName: dialog.objectName+"-input"
             Accessible.name: qsTr("播放倍速")
             Layout.fillWidth: true
-            color: Theme.t1; font.family: Theme.fontMono; font.pixelSize: 18
+            color: Theme.t1; font.family: Theme.fontMono; font.pixelSize: Theme.studio ? Theme.fsH2 : 18
             selectByMouse: true
             validator: DoubleValidator { bottom: veyra.minimumPlaybackRate; top: veyra.maximumPlaybackRate; decimals: 2; notation: DoubleValidator.StandardNotation; locale: "C" }
-            background: Rectangle { radius: 8; color: Theme.bgOuter; border.width: 1; border.color: input.activeFocus ? Theme.t2 : Theme.stroke2 }
+            background: Rectangle { radius: Theme.studio ? Theme.rCtl : 8; color: Theme.bgOuter; border.width: 1; border.color: input.activeFocus ? Theme.t2 : Theme.stroke2 }
             onAccepted: dialog.applyRate()
         }
         Text { Layout.fillWidth: true; visible: dialog.errorText.length>0; text: dialog.errorText; color: Theme.t2; font.family: Theme.fontUi; wrapMode: Text.WordWrap }

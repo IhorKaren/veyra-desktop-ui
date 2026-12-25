@@ -12,7 +12,7 @@ Popup {
     height: Math.min(680, Math.max(1, parent ? parent.height - 32 : 480))
     x: parent ? Math.round((parent.width - width) / 2) : 0
     y: parent ? Math.round((parent.height - height) / 2) : 0
-    padding: 18
+    padding: Theme.studio ? Theme.dialogInset : 18
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: {
         reader.contentY = 0
@@ -21,14 +21,14 @@ Popup {
 
     background: Rectangle {
         readonly property bool videoCover: guide.visible
-        readonly property real coverRadius: 14
+        readonly property real coverRadius: Theme.studio ? Theme.rCard : 14
         color: Theme.bgOuter
         radius: coverRadius
         border.color: Theme.stroke
     }
 
     contentItem: ColumnLayout {
-        spacing: 12
+        spacing: Theme.studio ? 6 : 12
         RowLayout {
             Layout.fillWidth: true
             Text {
@@ -80,7 +80,7 @@ Popup {
                 wrapMode: Text.Wrap
                 color: Theme.t1
                 font.family: Theme.fontUi
-                font.pixelSize: 14
+                font.pixelSize: Theme.studio ? Theme.fsH3 : 14
                 text: guide.visible ? [
                     "## " + qsTr("先选对采集格式"),
                     qsTr("普通 SDR 游戏，我会先试 **1440p60 · NV12 · SDR · 709**。1080p 屏就从 1080p60 开始。先确认基础画面和帧率稳定，再开补帧和超分。"),

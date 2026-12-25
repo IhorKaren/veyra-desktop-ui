@@ -406,7 +406,7 @@ DialogLayer {
                 objectName: "autotune-result"
                 Layout.fillWidth: true
                 implicitHeight: rowBody.implicitHeight + 18
-                radius: 10
+                radius: Theme.studio ? Theme.rCard : 10
                 color: Theme.card3
                 border.width: 1
                 border.color: (modelData.badges || []).indexOf(qsTr("推荐")) >= 0 ? Theme.accent : Theme.stroke

@@ -5,6 +5,8 @@ import QtQuick
 
 Item {
     id: root
+    // GameSub also runs in its own engine without the application theme singleton.
+    readonly property bool studio: Qt.application.arguments.indexOf("--studio-ui") !== -1
     objectName: "videoOverlayLayer"
     property rect videoRect: Qt.rect(0,0,width,height)
     property real currentTimeSec: 0
@@ -84,6 +86,7 @@ Item {
     enabled: false
 
     GameSubCaption {
+        studio: root.studio
         id: radio
         anchors.fill: parent
         videoRect: root.videoRect
@@ -96,6 +99,7 @@ Item {
         topObstacle: police.statusBounds
     }
     RadioLyricsOverlay {
+        studio: root.studio
         id: music
         anchors.fill: parent
         videoRect: root.videoRect
@@ -109,6 +113,7 @@ Item {
         reducedMotion: root.reducedMotion
     }
     PoliceChannelOverlay {
+        studio: root.studio
         id: police
         objectName: "policeOverlay"
         anchors.fill: parent
