@@ -12,7 +12,7 @@ Rectangle {
     // triggers spurious Text.ElideRight truncation (e.g. "2160p25 · S...").
     implicitWidth: Math.ceil(tagText.implicitWidth) + 14
     implicitHeight: Theme.tagHeight
-    radius: 6
+    radius: Theme.studio ? 3 : 6
     color: kind === "exp" ? Theme.expSoft
          : kind === "acc" ? Theme.accentSoft
          : kind === "warn" ? Qt.rgba(0.961, 0.784, 0.294, 0.13)

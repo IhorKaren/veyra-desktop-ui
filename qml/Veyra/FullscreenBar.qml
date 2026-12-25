@@ -65,7 +65,7 @@ Window {
     readonly property int menuRoom: 440
     readonly property int workspaceWidth: Math.max(0, owner.width - rightInset)
     readonly property bool hasTimeline: veyra.timelineSeekable
-    readonly property int barHeight: hasTimeline ? 64 : 48
+    readonly property int barHeight: Theme.transportHeight(hasTimeline)
     // Restrained, balanced floating island width:
     //   Fullscreen seekable: ~54% of viewport, clamped to [640, 960] (never edge-to-edge).
     //   Fullscreen live:     compact capsule capped at 720px.

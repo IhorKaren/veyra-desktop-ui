@@ -12,6 +12,7 @@ import QtQuick.Effects
 
 Rectangle {
     id: bar
+    readonly property string activePreset: Theme.presetLabel(veyra)
     signal requestPage(string page)
     signal requestDialog(string key)
     signal requestFullscreen()
@@ -81,8 +82,8 @@ Rectangle {
         onActiveChanged: if (active) bar.requestMove()
     }
 
-    implicitHeight: hasTimeline ? 64 : 48
-    radius: hasTimeline ? 18 : 24
+    implicitHeight: Theme.transportHeight(hasTimeline)
+    radius: Theme.studio ? Theme.rCard : hasTimeline ? 18 : 24
     antialiasing: true
     color: Theme.barBg
     border.width: 1
@@ -113,7 +114,7 @@ Rectangle {
         implicitHeight: 28
         Rectangle {
             anchors.fill: parent
-            radius: 14
+            radius: Theme.studio ? Theme.rCard : 14
             color: cHover.hovered ? Theme.tint(Theme.light ? 0.08 : 0.10) : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.d(140) } }
         }
@@ -178,8 +179,8 @@ Rectangle {
         anchors.fill: parent
         anchors.leftMargin: 14
         anchors.rightMargin: 14
-        anchors.topMargin: bar.hasTimeline ? 5 : 4
-        anchors.bottomMargin: bar.hasTimeline ? 5 : 4
+        anchors.topMargin: Theme.studio ? 3 : bar.hasTimeline ? 5 : 4
+        anchors.bottomMargin: Theme.studio ? 3 : bar.hasTimeline ? 5 : 4
         spacing: bar.hasTimeline ? 2 : 0
 
         // =====================================================================
@@ -251,7 +252,7 @@ Rectangle {
                     id: rail
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
-                    height: (seekMouse.containsMouse || seekArea.scrubbing) ? 6 : 3
+                    height: Theme.studio ? (seekMouse.containsMouse || seekArea.scrubbing ? 4 : 2) : (seekMouse.containsMouse || seekArea.scrubbing) ? 6 : 3
                     radius: height / 2
                     color: Theme.tint(Theme.light ? 0.14 : 0.16)
                     Behavior on height { NumberAnimation { duration: Theme.d(260); easing.bezierCurve: Theme.spring } }
@@ -286,7 +287,7 @@ Rectangle {
 
                 // Precision circular thumb (scales 0 -> 1 smoothly on hover/drag)
                 Rectangle {
-                    width: 12; height: 12; radius: 6
+                    width: Theme.studio ? Theme.sliderKnob : 12; height: width; radius: width / 2
                     color: Theme.seekThumb
                     border.width: Theme.light ? 2 : 0
                     border.color: Theme.seekThumbBorder
@@ -301,7 +302,7 @@ Rectangle {
                     visible: opacity > 0.01
                     width: veyra.liveTimeshift.available ? 86 : 148
                     height: veyra.liveTimeshift.available ? 26 : 104
-                    radius: 10
+                    radius: Theme.studio ? Theme.rCard : 10
                     color: "#0A0A0D"
                     border.width: 1
                     border.color: Qt.rgba(1, 1, 1, 0.14)
@@ -415,7 +416,7 @@ Rectangle {
                 visible: veyra.liveTimeshift.available
                 implicitWidth: liveReturnLabel.implicitWidth + 14
                 implicitHeight: 20
-                radius: 10
+                radius: Theme.studio ? Theme.rCard : 10
                 color: liveRetHover.hovered ? Theme.accent : Theme.accentSoft
                 Text {
                     id: liveReturnLabel
@@ -457,11 +458,11 @@ Rectangle {
                 // Primary 32px circular play/pause button
                 Item {
                     objectName: "cine-play"
-                    implicitWidth: 32
-                    implicitHeight: 32
+                    implicitWidth: Theme.studio ? 26 : 32
+                    implicitHeight: implicitWidth
                     Rectangle {
                         anchors.fill: parent
-                        radius: 16
+                        radius: Theme.studio ? Theme.rCard : 16
                         color: Theme.barPlayBg
                     }
                     VIcon {
@@ -496,7 +497,7 @@ Rectangle {
                 Ps5StreamStopButton {
                     id: stopStream
                     backend: veyra
-                    implicitWidth: 28; implicitHeight: 28; radius: 14
+                    implicitWidth: 28; implicitHeight: 28; radius: Theme.studio ? Theme.rCard : 14
                     onRequestStop: bar.requestDialog("ps5-stop")
                 }
                 BarIconBtn {
@@ -530,7 +531,7 @@ Rectangle {
                         y: -height - 8
                         width: volPctText.implicitWidth + 12
                         height: 20
-                        radius: 6
+                        radius: Theme.studio ? Theme.rCtl : 6
                         color: Theme.popover
                         border.width: 1
                         border.color: Theme.stroke2
@@ -550,7 +551,7 @@ Rectangle {
                     RowLayout {
                         id: volRow
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
+                        spacing: Theme.studio ? 7 : 4
                         BarIconBtn {
                             glyph: (veyra.muted || veyra.volume <= 0.005) ? "volx" : "vol"
                             tip: (veyra.muted || veyra.volume <= 0.005) ? qsTr("取消静音") : qsTr("静音")
@@ -580,7 +581,7 @@ Rectangle {
                             slider: volumeSlider
                             text: Math.round(veyra.volume * 100) + "%"
                             color: Theme.t2
-                            pixelSize: 10
+                            pixelSize: Theme.studio ? 11 : 10
                         }
                     }
                 }
@@ -616,7 +617,7 @@ Rectangle {
                         maskEnabled: true
                         maskSource: coverMask
                     }
-                    Rectangle { id: coverMask; anchors.fill: coverArt; radius: 6; visible: false; layer.enabled: true }
+                    Rectangle { id: coverMask; anchors.fill: coverArt; radius: Theme.studio ? Theme.rCtl : 6; visible: false; layer.enabled: true }
                 }
 
                 RowLayout {
@@ -796,7 +797,7 @@ Rectangle {
                     visible: bar.width >= 430
                     implicitWidth: presetRow.implicitWidth + 16
                     implicitHeight: 26
-                    radius: 13
+                    radius: Theme.studio ? Theme.rCtl : 13
                     color: presetHover.hovered ? Theme.tint(Theme.light ? 0.10 : 0.11) : Theme.tint(Theme.light ? 0.05 : 0.06)
                     border.width: 1
                     border.color: Theme.stroke2
@@ -812,9 +813,11 @@ Rectangle {
                         }
                         Text {
                             id: presetLabel
-                            Layout.maximumWidth: bar.compact ? 56 : 84
-                            text: veyra.currentPresetName.length > 0 ? veyra.currentPresetName : qsTr("预设")
-                            elide: Text.ElideRight
+                            objectName: "cine-preset-label"
+                            Layout.maximumWidth: Theme.studio ? Math.min(200, Math.max(56, bar.width - (bar.hasTimeline ? 580 : 500))) : bar.compact ? 56 : 84
+                            text: bar.activePreset || qsTr("预设")
+                            textFormat: Text.PlainText
+                            elide: Theme.studio ? Text.ElideMiddle : Text.ElideRight
                             color: Theme.t1
                             font.family: Theme.fontUi
                             font.pixelSize: 11
@@ -823,7 +826,7 @@ Rectangle {
                     }
                     HoverHandler { id: presetHover; cursorShape: Qt.PointingHandCursor }
                     ToolTip.visible: presetHover.hovered && !bar.menuOpen
-                    ToolTip.text: presetLabel.truncated ? veyra.currentPresetName : qsTr("切换画质预设")
+                    ToolTip.text: presetLabel.truncated ? bar.activePreset : qsTr("切换画质预设")
                     TapHandler { id: presetTap; gesturePolicy: TapHandler.WithinBounds; onTapped: presetMenu.openAt(presetPill, "up") }
                 }
 
@@ -886,7 +889,7 @@ Rectangle {
         id: presetMenu
         aboveLimit: bar.menuBottomLimit
         title: qsTr("预设")
-        readonly property var mk: p => ({ label: p.name, note: p.note, checked: p.name === veyra.currentPresetName,
+        readonly property var mk: p => ({ label: p.name, note: p.note, checked: p.name === bar.activePreset,
                                           tag: p.nodeMode ? qsTr("节点") : "", preset: p.index })
         readonly property var scenarios: (veyra.scenarioPresets || []).map(s => ({ label: s.label, note: s.note, tag: qsTr("方案"), scenario: s.id }))
         items: (scenarios.length > 0 ? [{ head: qsTr("推荐场景方案") }].concat(scenarios) : [])

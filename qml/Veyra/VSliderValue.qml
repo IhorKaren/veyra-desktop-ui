@@ -14,6 +14,12 @@ Item {
     property int horizontalAlignment: Text.AlignRight
     readonly property bool editable: slider !== null && slider.editable !== false && slider.enabledControl !== false
     readonly property bool editing: editor.visible
+    Binding {
+        target: valueText.slider
+        property: "editingLabel"
+        when: Theme.studio && valueText.editing && valueText.slider !== null
+        value: true
+    }
     implicitWidth: label.implicitWidth
     implicitHeight: Math.max(label.implicitHeight, 20)
 
@@ -73,6 +79,13 @@ Item {
         font.underline: valueText.editable && hover.hovered
     }
     HoverHandler { id: hover; enabled: valueText.editable; cursorShape: Qt.IBeamCursor }
+    MouseArea {
+        anchors.fill: parent
+        enabled: Theme.studio && valueText.editable && !valueText.editing && valueText.slider.wheelEnabled
+        acceptedButtons: Qt.NoButton
+        scrollGestureEnabled: false
+        onWheel: event => valueText.slider.adjustWheel(event)
+    }
     TapHandler {
         enabled: valueText.editable
         gesturePolicy: TapHandler.WithinBounds

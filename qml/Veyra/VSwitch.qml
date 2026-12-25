@@ -25,12 +25,13 @@ Rectangle {
 
     Rectangle {
         id: knob
-        width: tap.pressed ? 18 : Theme.switchKnob
+        width: tap.pressed ? Theme.switchKnob + (Theme.studio ? 2 : 4) : Theme.switchKnob
         height: Theme.switchKnob
         radius: height / 2
         color: sw.checked ? Theme.accentInk : "#FFFFFF"
         anchors.verticalCenter: parent.verticalCenter
-        x: sw.checked ? (parent.width - width - 3) : 3
+        readonly property int inset: Theme.studio ? 2 : 3
+        x: sw.checked ? (parent.width - width - inset) : inset
         Behavior on x { NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.spring } }
         Behavior on width { NumberAnimation { duration: Theme.d(200) } }
     }

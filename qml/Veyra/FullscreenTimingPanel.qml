@@ -16,7 +16,7 @@ Rectangle {
     property real maximumHeight: 600
     signal closeRequested()
     height: Math.min(panel.maximumHeight, body.implicitHeight + 22)
-    radius: 12
+    radius: Theme.studio ? Theme.rCard : 12
     color: Theme.card
     border.color: Theme.stroke2
 

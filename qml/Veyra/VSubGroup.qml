@@ -18,11 +18,11 @@ Rectangle {
     default property alias content: inner.data
 
     implicitHeight: header.implicitHeight + (expanded ? inner.implicitHeight + 8 : 0)
-    radius: 9
-    color: Theme.tint(0.03)
+    radius: Theme.studio ? Theme.rCtl : 9
+    color: Theme.studio ? Theme.tint(.022) : Theme.tint(0.03)
     clip: true
     Behavior on implicitHeight {
-        enabled: !sub.instantExpansion
+        enabled: !sub.instantExpansion && !Theme.studio
         NumberAnimation { duration: Theme.d(450); easing.bezierCurve: Theme.springSoft }
     }
 
@@ -35,7 +35,7 @@ Rectangle {
         Item {
             id: header
             Layout.fillWidth: true
-            implicitHeight: Math.max(30, groupLabel.implicitHeight + 10)
+            implicitHeight: Math.max(Theme.fieldHeight, groupLabel.implicitHeight + (Theme.studio ? 6 : 10))
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 10
@@ -47,7 +47,7 @@ Rectangle {
                     Layout.minimumWidth: 0
                     wrapMode: Text.Wrap
                     text: sub.label
-                    color: Theme.t2
+                    color: Theme.studio && sub.expanded ? Theme.t1 : Theme.t2
                     font.family: Theme.fontUi
                     font.pixelSize: 12
                 }
@@ -76,7 +76,7 @@ Rectangle {
             Accessible.onPressAction: header.toggle()
             Keys.onShortcutOverride: event => event.accepted = K.isActivateKey(event)
             Keys.onPressed: event => K.activate(event, () => header.toggle())
-            VFocusRing { anchors.margins: 1; radius: 8 }
+            VFocusRing { anchors.margins: 1; radius: Theme.studio ? Theme.rCtl : 8 }
         }
 
         ColumnLayout {

@@ -72,7 +72,7 @@ Rectangle {
         anchors.fill: parent
         z: 10
         radius: acc.radius
-        color: Qt.rgba(1, 138 / 255, 61 / 255, 0.08 * acc.flashLevel)
+        color: Theme.studio ? Theme.accentSoft : Qt.rgba(1, 138 / 255, 61 / 255, 0.08 * acc.flashLevel)
         border.width: 2
         border.color: Theme.accent
         opacity: acc.flashLevel
@@ -88,19 +88,21 @@ Rectangle {
     property bool compactHeader: false
     property bool bypassed: false
 
-    readonly property int headerHeight: Math.max(compactHeader ? 42 : 48, headerText.implicitHeight + 10)
+    readonly property int headerHeight: Math.max(Theme.studio ? Theme.sectionHeight : compactHeader ? 42 : 48,
+                                                headerText.implicitHeight + (Theme.studio ? 6 : 10),
+                                                Theme.studio ? Math.max(headerTools.implicitHeight, leadingTools.implicitHeight) + 4 : 0)
     // Space between the header's hairline and the first body row: a body that
     // starts with buttons or text (NR 层's 复制此层 row) sat on the line itself
     // (field report 2026-10-05).
-    readonly property int bodyTopGap: 8
+    readonly property int bodyTopGap: Theme.studio ? 4 : 8
     implicitHeight: headerHeight + (open ? body.implicitHeight + bodyTopGap + body.Layout.bottomMargin : 0)
-    radius: 12
-    color: Theme.card2
-    border.width: 1
+    radius: Theme.studio ? 0 : 12
+    color: Theme.studio ? "transparent" : Theme.card2
+    border.width: Theme.studio ? 0 : 1
     border.color: open ? Theme.stroke2 : Theme.stroke
     Behavior on border.color { ColorAnimation { duration: Theme.d(250) } }
     Behavior on implicitHeight {
-        enabled: !acc.instantExpansion
+        enabled: !acc.instantExpansion && !Theme.studio
         NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.springSoft }
     }
     clip: true
@@ -116,12 +118,18 @@ Rectangle {
             id: header
             Layout.fillWidth: true
             Layout.preferredHeight: acc.headerHeight
+            Rectangle {
+                anchors.fill: parent
+                visible: Theme.studio
+                color: sectionHover.hovered ? Theme.tint(.055) : "transparent"
+                Rectangle { width: parent.width; height: 1; color: Theme.stroke }
+            }
 
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 10
                 anchors.rightMargin: 10
-                spacing: acc.compactHeader ? 8 : 9
+                spacing: Theme.studio ? 6 : acc.compactHeader ? 8 : 9
 
                 RowLayout {
                     id: leadingTools
@@ -132,15 +140,15 @@ Rectangle {
                 // .sico: a 26px plate tinted by the effect's own hue.
                 Rectangle {
                     visible: !leadingTools.visible
-                    implicitWidth: 26
-                    implicitHeight: 26
+                    implicitWidth: Theme.studio ? 14 : 26
+                    implicitHeight: implicitWidth
                     radius: 8
-                    color: Qt.rgba(acc.hue.r, acc.hue.g, acc.hue.b, 0.16)
+                    color: Theme.studio ? "transparent" : Qt.rgba(acc.hue.r, acc.hue.g, acc.hue.b, 0.16)
                     VIcon {
                         anchors.centerIn: parent
                         name: acc.glyph
                         size: 14
-                        color: acc.hue
+                        color: Theme.studio ? (acc.on && !acc.bypassed ? Theme.accent : Theme.t2) : acc.hue
                     }
                 }
 
@@ -155,14 +163,14 @@ Rectangle {
                         color: acc.bypassed ? Theme.t3 : Theme.t1
                         font.strikeout: acc.bypassed
                         font.family: Theme.fontUi
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.studio ? 12 : 13
                         font.weight: Font.DemiBold; font.variableAxes: Theme.axesDemiBold
                         Layout.minimumWidth: 0
                         wrapMode: Text.Wrap
                     }
                     Text {
                         Layout.fillWidth: true
-                        visible: acc.summary.length > 0
+                        visible: acc.summary.length > 0 && (!Theme.studio || !acc.switchAvailable)
                         text: acc.summary
                         color: Theme.t3
                         font.family: Theme.fontUi
@@ -206,8 +214,12 @@ Rectangle {
             Accessible.onPressAction: header.toggle()
             Keys.onShortcutOverride: event => event.accepted = K.isActivateKey(event)
             Keys.onPressed: event => K.activate(event, () => header.toggle())
-            VFocusRing { anchors.margins: 1; radius: 9 }
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            VFocusRing { anchors.margins: 1; radius: Theme.studio ? 2 : 9 }
+            HoverHandler { id: sectionHover; cursorShape: Qt.PointingHandCursor }
+            StudioHint {
+                hovered: acc.switchAvailable && sectionHover.hovered
+                message: acc.summary
+            }
             TapHandler { onTapped: point => {
                 for (const tools of [leadingTools, headerTools]) {
                     const p = tools.mapFromItem(parent, point.position.x, point.position.y)
@@ -222,10 +234,10 @@ Rectangle {
         ColumnLayout {
             id: body
             Layout.fillWidth: true
-            Layout.leftMargin: 12 + (acc.compactHeader ? acc.border.width : 0)
-            Layout.rightMargin: 12 + (acc.compactHeader ? acc.border.width : 0)
+            Layout.leftMargin: Theme.studio ? 10 : 12 + (acc.compactHeader ? acc.border.width : 0)
+            Layout.rightMargin: Theme.studio ? 10 : 12 + (acc.compactHeader ? acc.border.width : 0)
             Layout.topMargin: acc.bodyTopGap
-            Layout.bottomMargin: 10
+            Layout.bottomMargin: Theme.studio ? 6 : 10
             spacing: 2
             visible: acc.open || acc.height > acc.headerHeight
             // .acc-b .inner: opacity .2s and translateY(-6px) -> 0 over .45s --spring,
@@ -259,7 +271,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         y: acc.headerHeight
-        height: acc.open ? 1 : 0
+        height: acc.open && !Theme.studio ? 1 : 0
         color: Theme.stroke
         opacity: acc.open ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.d(200) } }

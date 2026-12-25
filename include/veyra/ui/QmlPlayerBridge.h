@@ -719,6 +719,7 @@ class QmlPlayerBridge : public QObject {
     // The name of the preset currently in effect, or "自定义" when the
     // settings no longer match any stored preset. Derived, never guessed.
     Q_PROPERTY(QString currentPresetName READ currentPresetName NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantMap studioState READ studioState NOTIFY studioStateChanged)
     Q_PROPERTY(QVariantList audioTracks READ audioTracks NOTIFY mediaStateChanged)
     Q_PROPERTY(int selectedAudioTrack READ selectedAudioTrack WRITE setSelectedAudioTrack NOTIFY mediaStateChanged)
     // The last capture session the user actually ran, for the home page's
@@ -1844,6 +1845,9 @@ public:
     // Presets. A preset carries selected parts, so there is one preset concept,
     // not several.
     Q_INVOKABLE bool applyPresetIndex(int index);
+    QVariantMap studioState() const;
+    Q_INVOKABLE bool studioSelect(int side, int presetIndex, const QString& expectedName);
+    Q_INVOKABLE void clearStudioComparison(bool keepActivePreset = false);
     // Enhancement hotkeys. Each goes through the existing setter and its
     // validation, and confirms the result with a notice.
     Q_INVOKABLE bool cyclePreset(int step);      // +1 next, -1 previous, same edit mode, wraps
@@ -1953,6 +1957,7 @@ signals:
     void nrStabilizerChanged();
     void recentFilesChanged();
     void presetsChanged();
+    void studioStateChanged();
     void exportChanged();
     // Emitted when the capture device or screen-target lists are re-enumerated.
     void captureChanged();
@@ -1973,6 +1978,11 @@ signals:
 private:
     // Structural change: every chain-derived property notifies.
     void emitChainChanged();
+    bool applyPresetEntry(const engine::PresetEntry& entry, bool preview);
+    void fillPreset(engine::PresetEntry& entry, bool nodeMode) const;
+    QVariantMap studioReference(const QString& name, uint32_t contents,
+                                const engine::PresetEntry* source = nullptr) const;
+    void remapStudioLayers(const std::function<int(int)>& remap);
     // Value edit of one group; a change of the chain's validity notifies everything.
     void emitParameterChanged(void (QmlPlayerBridge::*group)(), bool wasValid);
     void logShortcuts();

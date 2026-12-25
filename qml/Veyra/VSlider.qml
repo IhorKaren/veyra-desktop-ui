@@ -12,12 +12,27 @@ Item {
     property bool center: false        // fill from the middle instead of the left
     property bool showCenterFill: false // Colour controls opt in; other pages keep their visuals.
     property bool enabledControl: true
+    opacity: Theme.studio && !enabledControl ? 0.45 : 1
     // Compact standalone rails can include the protruding endpoint knob;
     // dense parameter rows keep their original hit bounds.
     property bool fullKnobHitArea: false
     // A containing parameter widget can opt in without changing non-parameter sliders.
     property bool resettable: parent && typeof parent.sliderResetEnabled !== "undefined" && parent.sliderResetEnabled
     property real defaultValue: 0
+    readonly property var reference: Theme.studio && typeof veyra !== "undefined"
+                                     ? veyra.studioState?.reference || ({}) : ({})
+    property var presetValue: undefined
+    readonly property bool hasPreset: Theme.studio && typeof presetValue === "number" && isFinite(presetValue)
+    readonly property real resetAmount: hasPreset ? presetValue : defaultValue
+    property bool labelReset: parent?.studioResetHost === true
+    readonly property bool inlineReset: Theme.studio && labelReset && (resettable || hasPreset)
+    readonly property bool trailingReset: resettable && !inlineReset
+    function restoreValue() {
+        // Bypass snapping for sentinels such as automatic skin strength (-1).
+        const amount = resetAmount
+        if (!valueFromModel) value = amount
+        moved(amount)
+    }
     // The value stays bound to its model on user input: the owner writes the new
     // value back in onMoved. Every slider in the app is model-bound; one that
     // owns its value outright sets false (the binding then breaks on first use).
@@ -59,6 +74,28 @@ Item {
         return span >= 50 ? 0 : span >= 2 ? 1 : span >= 0.2 ? 2 : 3
     }
     readonly property bool editing: editor.visible
+    // One wheel detent uses the displayed unit (1% for volume), unless
+    // the owner already defines a snapping grid. Keep high resolution
+    // wheel deltas local to this control and leave page gestures alone.
+    property bool editingLabel: false
+    readonly property bool wheelEnabled: Theme.studio && enabled && enabledControl && editable
+                                         && !editing && !editingLabel && !pressed && !dragging && inputScale > 0
+    property int wheelRemainder: 0
+    // Some handlers quantize their input after dragging. One detent must
+    // cross that same interval, even when the displayed precision is finer.
+    property real wheelStep: stepSize > 0 ? stepSize : Math.pow(10, -inputDecimals) / inputScale
+    onWheelEnabledChanged: wheelRemainder = 0
+    function adjustWheel(event) {
+        const delta = event.angleDelta.y
+        event.accepted = wheelEnabled && delta !== 0 && event.modifiers === Qt.NoModifier
+        if (!event.accepted) return
+        if (wheelRemainder * delta < 0) wheelRemainder = 0
+        const ticks = Math.trunc((wheelRemainder + delta) / 120)
+        wheelRemainder += delta - ticks * 120
+        if (!ticks) return
+        const amount = Math.max(Math.min(from, to), Math.min(Math.max(from, to), value + ticks * wheelStep))
+        if (amount !== value) commitValue(amount)
+    }
     function focusEditor() {
         if (!editor.visible) return
         editorInput.forceActiveFocus()
@@ -128,7 +165,9 @@ Item {
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { openEditor(); event.accepted = true }
     }
 
-    implicitHeight: 20
+    readonly property bool stretched: Theme.studio && parent?.stretchRail === true
+    implicitHeight: stretched ? 16 : 20
+    width: stretched ? parent.width : implicitWidth
     implicitWidth: 160
     readonly property real displayedValue: valueFromModel && drag.active ? dragValue : value
     readonly property real frac: (to > from) ? Math.max(0, Math.min(1, (displayedValue - from) / (to - from))) : 0
@@ -137,8 +176,8 @@ Item {
     Rectangle {
         id: track
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(1, parent.width - (slider.resettable ? 28 : 0))
-        height: 4
+        width: Math.max(1, parent.width - (slider.trailingReset ? 28 : 0))
+        height: Theme.studio ? 2 : 4
         radius: 9
         // 0.12 was 1.4:1 against dark cards; 0.22 makes the empty rail readable.
         color: Theme.tint(Theme.light ? 0.14 : 0.22)
@@ -148,7 +187,7 @@ Item {
     VAccentFill {
         objectName: "vslider-fill"
         anchors.verticalCenter: track.verticalCenter
-        height: 4
+        height: track.height
         radius: 9
         visible: (!slider.center || slider.showCenterFill) && !slider.trackGradient
         width: track.width * (slider.center ? Math.abs(slider.frac - 0.5) : slider.frac)
@@ -161,7 +200,7 @@ Item {
         width: Theme.sliderKnob
         height: Theme.sliderKnob
         radius: width / 2
-        color: "#FFFFFF"
+        color: Theme.studio && !slider.activeFocus ? Theme.accent : "#FFFFFF"
         anchors.verticalCenter: track.verticalCenter
         x: track.width * slider.frac - width / 2
         scale: drag.active || hover.hovered ? 1.25 : 1.0
@@ -193,6 +232,13 @@ Item {
     x: -hitPadding
     width: track.width + 2 * hitPadding
     height: parent.height
+    MouseArea {
+        anchors.fill: parent
+        enabled: slider.wheelEnabled
+        acceptedButtons: Qt.NoButton
+        scrollGestureEnabled: false
+        onWheel: event => slider.adjustWheel(event)
+    }
     // The value at a rail position (track pixels, clamped to the rail).
     function valueAt(x) {
         return slider.from + (Math.max(0, Math.min(track.width, x)) / track.width) * (slider.to - slider.from)
@@ -320,7 +366,7 @@ Item {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         width: 22; height: 20; padding: 0
-        visible: slider.resettable
+        visible: slider.trailingReset
         enabled: slider.enabledControl && Math.abs(slider.value - slider.defaultValue) > 0.000001
         text: "↺"
         Accessible.name: qsTr("重置此参数")
@@ -331,10 +377,6 @@ Item {
             font.pixelSize: 16; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle { radius: 4; color: parent.hovered ? Theme.tint(0.08) : "transparent" }
-        onClicked: {
-            // Preserve exact defaultValue including out-of-range sentinels (e.g. skin = -1).
-            if (!slider.valueFromModel) slider.value = slider.defaultValue
-            slider.moved(slider.defaultValue)
-        }
+        onClicked: slider.restoreValue()
     }
 }

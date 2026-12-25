@@ -482,6 +482,23 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const QString v = value.toString();
         if (v != QLatin1String("classic") && v != QLatin1String("light") && v != QLatin1String("dusk")) return false;
         stored = v;
+    } else if (key == QLatin1String("studioPalette")) {
+        const QString v = value.toString();
+        if (v != QLatin1String("classic") && v != QLatin1String("light") &&
+            v != QLatin1String("dusk") && v != QLatin1String("system")) return false;
+        stored = v;
+    } else if (key == QLatin1String("studioAccent") || key == QLatin1String("studioPreview") ||
+               key == QLatin1String("studioPanelDark") || key == QLatin1String("studioPanelLight") ||
+               key == QLatin1String("studioPanelDusk")) {
+        const QString v = value.toString().trimmed();
+        if (key == QLatin1String("studioAccent") &&
+            (v == QLatin1String("mint") || v == QLatin1String("orange") || v == QLatin1String("white"))) {
+            stored = v;
+        } else {
+            const auto color = QColor::fromString(v);
+            if (!color.isValid() || v.size() != 7 || !v.startsWith(u'#')) return false;
+            stored = color.name(QColor::HexRgb);
+        }
     } else if (key == QLatin1String("accent")) {
         const QString v = value.toString();
         if (v != QLatin1String("orange") && v != QLatin1String("white")) return false;

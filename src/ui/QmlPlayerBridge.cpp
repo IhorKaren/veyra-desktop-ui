@@ -434,6 +434,10 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
                     impl_->revalidate();
                     impl_->options = engine::PlayerOptions::from(settings, engine::runtimeOrder(impl_->activeRuntime()),&impl_->options);
                     impl_->rememberPresetPreferences(entry, settings, clearSmooth);
+                    if (impl_->studioEnabled && entry.kind == engine::ChainMode::List) {
+                        impl_->lastAppliedPresetName = entry.name;
+                        impl_->studioReferences[0] = studioReference(utf8Of(entry.name), entry.contents, &entry);
+                    }
                     if (candidate != before && !impl_->facade.saveChainSession(candidate))
                         error = tr("默认预设已应用，但会话保存失败：") + uiText(impl_->facade.error());
                     else impl_->savedSession = candidate;
@@ -441,6 +445,19 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
             }
             if (!error.isEmpty())
                 QTimer::singleShot(0, this, [this, error] { emit notice(error, true); });
+        } else if (impl_->studioEnabled && impl_->chain.mode == engine::ChainMode::List) {
+            // The engine restored the edited session. Reapplying the preset here
+            // would overwrite manual changes and make Reset point at the edits.
+            const auto ref = impl_->prefs.value("studioPresetReference").toMap();
+            const auto name = wideOf(ref.value("name").toString());
+            const auto& entries = impl_->facade.presets().entries();
+            if (ref.value("libraryPreset").toBool() && !name.empty() &&
+                std::any_of(entries.begin(), entries.end(), [&](const auto& e) {
+                    return e.kind == engine::ChainMode::List && e.name == name;
+                })) {
+                impl_->lastAppliedPresetName = name;
+                impl_->studioReferences[0] = ref;
+            }
         }
     }
     // Presentation (低延迟队列 / 显示同步 / 输出上限) and the picture aspect.
@@ -490,6 +507,19 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
     connect(impl_->hdrMemorySaveTimer,&QTimer::timeout,this,[this]{flushHdrMemory();});
     impl_->prefsSaveTimer=new QTimer(this);
     impl_->prefsSaveTimer->setSingleShot(true);impl_->prefsSaveTimer->setInterval(500);
+    if (impl_->studioEnabled) {
+        const auto rememberReference = [this] {
+            const auto& ref = impl_->studioReferences[size_t(impl_->studioComparison.active())];
+            const auto key = QStringLiteral("studioPresetReference");
+            if (ref.value("libraryPreset").toBool()) impl_->prefs[key] = ref;
+            else impl_->prefs.remove(key);
+        };
+        if (presetsLoaded && restoreError.isEmpty()) rememberReference();
+        connect(this, &QmlPlayerBridge::studioStateChanged, this, [this, rememberReference] {
+            rememberReference();
+            impl_->prefsSaveTimer->start();
+        });
+    }
     connect(impl_->prefsSaveTimer,&QTimer::timeout,this,[this]{
         if(!impl_->savePrefs())veyra::log::warn("ui-prefs","pending preferences not saved");
     });

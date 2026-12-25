@@ -4,6 +4,7 @@
 #include "veyra/media/FFmpegDeinterlacer.h"
 #include "veyra/remoteplay/GyroToStick.h"
 #include "veyra/ui/QmlPlayerBridge.h"
+#include "veyra/ui/StudioComparison.h"
 #include "veyra/ui/CaptureProbe.h"
 #include "StartupFullscreenRequest.h"
 #include "RecordingHudRenderer.h"
@@ -379,6 +380,10 @@ struct QmlPlayerBridge::Impl {
     double exportTrimEndSeconds = 0.0;
     std::wstring exportPresetName;
     std::wstring lastAppliedPresetName;
+    StudioComparison studioComparison;
+    std::array<QVariantMap, 2> studioReferences;
+    const bool studioEnabled = QCoreApplication::instance() &&
+        QCoreApplication::arguments().contains(QStringLiteral("--studio-ui"));
     // Enhancement hotkeys: a preset or multiplier the engine refused is stepped
     // past on the next press instead of being retried forever.
     std::wstring hotkeyFailedPreset, hotkeyFailedAnchor;

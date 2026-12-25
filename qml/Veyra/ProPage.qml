@@ -20,7 +20,65 @@ VPage {
     id: root
     property real topChromeInset: 0
     readonly property bool nrWarmingUp: nrWarmup.active
-    dragStripHeight: (head.compact ? 92 : 56) + root.topChromeInset
+    dragStripHeight: studio ? 0 : (head.compact ? 92 : 56) + root.topChromeInset
+    property bool originalControls: false
+    readonly property int studioCountdown: recordControl.countdown
+    function toggleRecording() {
+        if (!veyra.hasSource || recordControl.saving) return
+        if (veyra.recording || recordControl.countdown > 0) {
+            if (veyra.recording) veyra.stopRecording("pro-button")
+            recordControl.countdown = 0
+            recordTick.stop()
+            return
+        }
+        recordControl.countdown = 3
+        recordTick.restart()
+    }
+    function chooseMode(target) {
+        if (target === veyra.nodeMode) {
+            if (target === 1) root.requestPage("node")
+            return
+        }
+        switchDialog.targetMode = target
+        switchDialog.open()
+    }
+    readonly property bool studio: Theme.studio && !originalControls && !overlay && !onboardingActive
+    function restoreWorkspace() {
+        originalControls = false
+        layoutModel.restore()
+    }
+    StudioLayout {
+        id: layoutModel
+        objectName: "studio-layout"
+        availableWidth: root.width
+        availableHeight: Math.max(0, root.height - root.topChromeInset)
+        timeline: root.studio && (veyra.timelineSeekable || veyra.sourceKind === "url")
+    }
+    Loader {
+        id: workspace
+        active: root.studio
+        z: 5
+        y: root.topChromeInset
+        width: layoutModel.availableWidth
+        height: layoutModel.availableHeight
+        sourceComponent: StudioWorkspace {
+            geometryModel: layoutModel
+            player: veyra
+            tab: root.tab
+            orderedChain: root.processingOrder(veyra.chain, root.smartSrOrder)
+            selectedEffect: root.selectedEffect
+            onPageRequested: page => root.requestPage(page)
+            onDialogRequested: key => root.requestDialog(key)
+            onTabRequested: key => root.tab = key
+            onNodeRequested: node => root.locateNode(node)
+            onFullscreenRequested: root.requestFullscreen()
+            onDiagnosticsRequested: root.requestDiagnostics()
+            onSourcesRequested: anchor => sourceMenu.openAt(anchor, "down")
+            onAudioRequested: anchor => proAudioMenu.openAt(anchor, "up")
+            onCaptionsRequested: anchor => proCcMenu.openAt(anchor, "up")
+            onResetRequested: resetAll.activate()
+        }
+    }
     property alias videoBackgroundHost: videoArea
     signal requestPage(string page)
     signal requestDialog(string key)
@@ -91,7 +149,7 @@ VPage {
     // (pages-pro.js render(true): 460 ms, i*30 ms, y 10).
     Component { id: staggerComp; VRise.Stagger {} }
     function stagger(col, step, span, dy) {
-        if (Theme.reduced || onboardingActive || !col) return
+        if (Theme.studio || Theme.reduced || onboardingActive || !col) return
         let i = 0
         for (let k = 0; k < col.children.length; ++k) {
             const c = col.children[k]
@@ -314,7 +372,7 @@ VPage {
     Item {
         id: head
         objectName: "pro-header"
-        visible: !root.overlay
+        visible: !root.overlay && !root.studio
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
@@ -488,12 +546,7 @@ VPage {
                 objectName: "pro-mode-switch"
                 options: [{ id: "list", label: qsTr("列表"), icon: "list" }, { id: "node", label: qsTr("节点"), icon: "nodes" }]
                 current: veyra.nodeMode === 1 ? "node" : "list"
-                onPicked: id => {
-                    const target = id === "node" ? 1 : 0
-                    if (target === veyra.nodeMode) { if (target === 1) root.requestPage("node"); return }
-                    switchDialog.targetMode = target
-                    switchDialog.open()
-                }
+                onPicked: id => root.chooseMode(id === "node" ? 1 : 0)
             }
             VButton {
                 id: screenshotButton
@@ -585,12 +638,7 @@ VPage {
                     enabled: !!veyra.hasSource && !recordControl.saving
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (veyra.recording) { veyra.stopRecording("pro-button"); recordControl.countdown = 0; recordTick.stop(); return }
-                        if (recordControl.countdown > 0) { recordControl.countdown = 0; recordTick.stop(); return }
-                        recordControl.countdown = 3
-                        recordTick.restart()
-                    }
+                    onClicked: root.toggleRecording()
                 }
                 // The countdown number pops on every tick.
                 NumberAnimation {
@@ -709,7 +757,7 @@ VPage {
                 id: presetBtn
                 iconName: "layers"
                 trailingIcon: "down"
-                text: qsTr("预设：") + veyra.currentPresetName
+                text: qsTr("预设：") + Theme.presetLabel(veyra)
                 tip: text
                 maxTextWidth: head.compactActions ? 110 : 180
                 onClicked: presetMenu.openAt(this, "down")
@@ -773,10 +821,12 @@ VPage {
     onPictureSpaceChanged: updateShowMetersStable()
     onMetersHeightChanged: updateShowMetersStable()
     onOnboardingActiveChanged: updateShowMetersStable()
-    readonly property bool showMeters: root.onboardingActive || metersShownStable
+    readonly property bool showMeters: !studio && (root.onboardingActive || metersShownStable)
     readonly property real videoCardHeight: Math.max(transport.height + 1,
         pictureSpace + transport.height - (showMeters ? metersHeight + metersGap : 0))
-    readonly property rect videoViewport: Qt.rect(14, 14 + root.topChromeInset + head.height + 10,
+    readonly property rect videoViewport: studio
+        ? Qt.rect(layoutModel.video.x, root.topChromeInset, layoutModel.video.width, layoutModel.video.height)
+        : Qt.rect(14, 14 + root.topChromeInset + head.height + 10,
         root.videoColumnWidth, root.videoCardHeight - transport.height)
 
     // --- video + transport bar -------------------------------------------
@@ -784,14 +834,16 @@ VPage {
         id: vwrap
         visible: !root.overlay
         anchors.left: parent.left
-        anchors.leftMargin: 14
-        anchors.top: head.bottom
-        anchors.topMargin: 10
-        width: root.videoColumnWidth
-        height: root.videoCardHeight
-        radius: Theme.rCard
-        color: Theme.card
-        border.width: 1
+        anchors.leftMargin: root.studio ? layoutModel.video.x : 14
+        anchors.top: root.studio ? parent.top : head.bottom
+        anchors.topMargin: root.studio ? root.topChromeInset : 10
+        // The conventional transport wraps based on its parent's width.
+        // Keep width independent of videoViewport, which includes that height.
+        width: root.studio ? layoutModel.video.width : root.videoColumnWidth
+        height: root.studio ? layoutModel.video.height + transport.height : root.videoCardHeight
+        radius: root.studio ? 0 : Theme.rCard
+        color: root.studio ? Theme.studioSurface : Theme.card
+        border.width: root.studio ? 0 : 1
         border.color: Theme.stroke
         clip: true
 
@@ -799,6 +851,7 @@ VPage {
         Item {
             id: videoArea
             objectName: "videoArea"
+            Rectangle { anchors.fill: parent; visible: root.studio; color: Theme.studioPreview; z: -1 }
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -960,7 +1013,8 @@ VPage {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             readonly property bool compact: width < 520
-            height: compact ? 68 : 34
+            visible: !root.studio || layoutModel.timeline
+            height: root.studio ? layoutModel.playbackHeight : compact ? 68 : 34
             anchors.leftMargin: 10
             anchors.rightMargin: 10
             RowLayout {
@@ -1884,7 +1938,7 @@ VPage {
     MouseArea {
         id: inspectorSplit
         objectName: "pro-inspector-split"
-        visible: !root.overlay
+        visible: !root.overlay && !root.studio
         x: insp.x - 10
         y: insp.y
         width: 10
@@ -1932,18 +1986,21 @@ VPage {
     Rectangle {
         id: insp
         objectName: "pro-inspector"
+        visible: !root.studio || layoutModel.dockOpen
         readonly property bool videoCover: root.overlay
         property real coverRadius: radius
         anchors.right: parent.right
-        anchors.rightMargin: 14
-        anchors.top: head.bottom
-        anchors.topMargin: 10
+        anchors.rightMargin: root.studio ? 0 : 14
+        anchors.top: root.studio ? parent.top : head.bottom
+        anchors.topMargin: root.studio ? root.topChromeInset + (layoutModel.dockOpen ? layoutModel.dock.y + layoutModel.headerHeight : 0) : 10
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 14
-        width: root.overlay ? 376 : root.inspectorWidth
-        radius: Theme.rCard
+        anchors.bottomMargin: root.studio ? layoutModel.statusHeight + layoutModel.footerHeight : 14
+        // Keep a valid layout for the hidden editor. Its nested controls wrap
+        // and recalculate implicit sizes even when the dock is closed.
+        width: root.studio ? Math.max(320, layoutModel.dock.width) : root.overlay ? 376 : root.inspectorWidth
+        radius: root.studio ? 0 : Theme.rCard
         color: Theme.card
-        border.width: 1
+        border.width: root.studio ? 0 : 1
         border.color: Theme.stroke
         clip: true
         // Quick-adjust: the same panel on the left edge of the fullscreen picture.
@@ -1964,6 +2021,7 @@ VPage {
 
             // .insp-tabs: five tabs, equal width, 30px, radius 9.
             RowLayout {
+                visible: !root.studio
                 Layout.fillWidth: true
                 Layout.margins: 8
                 spacing: 2
@@ -2012,7 +2070,7 @@ VPage {
                 objectName: "pro-processing-order"
                 // The design draws the chain bar on the 画质 tab only.
                 // Leave the controls a usable scroll area in short windows.
-                visible: root.tab === "quality" && insp.height >= 240
+                visible: !root.studio && root.tab === "quality" && insp.height >= 240
                 radius: 12
                 color: Theme.tint(0.03)
                 border.width: 1
@@ -2108,7 +2166,7 @@ VPage {
                 id: inspFlick
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: 8
+                Layout.topMargin: root.studio ? 2 : 8
                 contentHeight: body.implicitHeight
                 clip: true
                 ScrollBar.vertical: VScrollBar {
@@ -2121,15 +2179,15 @@ VPage {
                     id: body
                     // CSS thin scrollbars consume 10px on the reference host;
                     // reserve their gutter instead of drawing over the colour card.
-                    width: parent.width - 20 - ((root.tab === "quality" || (root.tab === "color" && inspectorScroll.size < 1)) ? inspectorScroll.implicitWidth : 0)
-                    x: 10
+                    width: parent.width - 2 * x - (root.studio ? 0 : (root.tab === "quality" || (root.tab === "color" && inspectorScroll.size < 1)) ? inspectorScroll.implicitWidth : 0)
+                    x: root.studio ? 5 : 10
                     spacing: 6
 
                     // --- 画质 -------------------------------------------------
-                    ColumnLayout {
+                    StudioEditorGrid {
                         id: qualityCol
-                        Layout.fillWidth: true
-                        spacing: 6
+                        maxColumns: root.studio && layoutModel.dockBelow ? 3 : 1
+                        objectName: "studio-effects-grid"
                         visible: root.tab === "quality"
 
                         // The design builds the inspector from accordion cards, not
@@ -2137,6 +2195,7 @@ VPage {
                         // and a chevron, with nested groups inside.
                         VAccordion {
                             objectName: "list-video-denoise"
+                            Layout.alignment: Qt.AlignTop
                             Layout.fillWidth: true
                             glyph: "sparkles"
                             hue: "#62CDB7"
@@ -2157,6 +2216,7 @@ VPage {
                         // input conversion, in front of SR, so jaggies are never enlarged.
                         VAccordion {
                             objectName: "list-anti-alias"
+                            Layout.alignment: Qt.AlignTop
                             Layout.fillWidth: true
                             glyph: "type"
                             hue: "#7FD4FF"
@@ -2175,6 +2235,7 @@ VPage {
                         VAccordion {
                             id: srCard
                             objectName: "list-sr"
+                            Layout.alignment: Qt.AlignTop
                             Layout.fillWidth: true
                             glyph: "sparkles"
                             hue: "#4F7BFF"
@@ -2240,6 +2301,7 @@ VPage {
                         VAccordion {
                             id: hdrCard
                             objectName: "list-video-hdr"
+                            Layout.alignment: Qt.AlignTop
                             Layout.fillWidth: true
                             glyph: "sun"
                             hue: "#E58BD9"
@@ -2275,6 +2337,8 @@ VPage {
                                         resettable: true; defaultValue: modelData.def
                                         from: modelData.from; to: modelData.to
                                         value: veyra.videoHdrParams[modelData.key] ?? modelData.def
+                                        presetValue: reference.videoHdr?.[modelData.key]
+                                        wheelStep: 1
                                         onMoved: value => veyra.setVideoHdrParameter(modelData.key, Math.round(value))
                                     }
                                 }
@@ -2287,6 +2351,7 @@ VPage {
                         VAccordion {
                             id: nrStage
                             objectName: "list-nr-stage"
+                            Layout.alignment: Qt.AlignTop
                             Layout.fillWidth: true
                             glyph: "wand"
                             hue: Theme.accent
@@ -2459,6 +2524,7 @@ VPage {
                                         implicitWidth: 110
                                         from: 0.1; to: 1.0; inputScale: 100
                                         value: veyra.nrHoldStrength
+                                        presetValue: reference.nrHoldStrength >= from ? reference.nrHoldStrength : undefined
                                         onMoved: value => veyra.nrHoldStrength = value
                                     }
                                 }
@@ -2474,6 +2540,7 @@ VPage {
                                         inputDecimals: 3
                                         from: 0.005; to: 0.10
                                         value: veyra.nrHoldTolerance
+                                        presetValue: reference.nrHoldTolerance
                                         onMoved: value => veyra.nrHoldTolerance = value
                                     }
                                 }
@@ -2553,6 +2620,7 @@ VPage {
                         VAccordion {
                             id: beautyStage
                             objectName: "list-beauty-stage"
+                            Layout.alignment: Qt.AlignTop
                             Layout.fillWidth: true
                             glyph: "heart"
                             hue: "#FF8FBF"
@@ -2656,370 +2724,388 @@ VPage {
                             onToggled: on => veyra.fgEnabled = on
                             open: true
 
-                            VRow {
-                                label: qsTr("补帧方式")
-                                hint: veyra.fgProviderText
-                                VSelect {
-                                    id: fgBackendSelect
-                                    objectName: "list-fg-backend"
-                                    options: veyra.fgBackendChoices
-                                    value: (fgCard.backendOption || options[0] || {}).label || ""
-                                    displayValue: Support.fgBackendShortLabel(selectedOption) || value
-                                    onPicked: id => veyra.fgBackendName = id
-                                }
-                            }
-                            AnrDownloadRow {}
-                            VRow {
-                                label: qsTr("补帧运动来源")
-                                visible: veyra.fgBackendName !== "vfg"
-                                hint: veyra.amdFlowObjectForcesMotion ? qsTr("AMD 前景稳流已选用光流") :
-                                    qsTr("XeSS 默认零运动；FSR 仍有自身的光流计算")
-                                VSeg {
-                                    objectName: "list-fg-motion"
-                                    enabled: !veyra.amdFlowObjectForcesMotion
-                                    options: [{id:"0",label:qsTr("零运动")},{id:"1",label:qsTr("光流")}]
-                                    current: String(veyra.fgMotionSource)
-                                    onPicked: id => veyra.fgMotionSource = Number(id)
-                                }
-                            }
-                            VRow {
-                                label: qsTr("倍率")
-                                // 档位与作者原版一致（只有数字档）；自动选择由下方独立开关控制。
-                                hint: veyra.fgDisplayHint.length > 0 ? veyra.fgDisplayHint : veyra.fgMaxMultiplier + qsTr("X 为上限")
-                                hintColor: veyra.fgDisplayHint.length > 0 ? Theme.warn : Theme.t3
-                                VSeg {
-                                    visible: veyra.fgBackendName !== "vfg"
-                                    options: veyra.fgMultiplierChoices
-                                    current: String(veyra.fgMultiplier)
-                                    onPicked: id => veyra.fgMultiplier = parseInt(id)
-                                }
-                                VSelect {
-                                    objectName: "list-vfg-multiplier"
-                                    visible: veyra.fgBackendName === "vfg"
-                                    options: veyra.fgMultiplierChoices
-                                    value: String(veyra.fgMultiplier) + "X"
-                                    onPicked: id => veyra.fgMultiplier = Number(id)
-                                }
-                            }
-                            VRow {
-                                label: qsTr("性能优化版")
-                                visible: veyra.fgBackendName === "vfg"
-                                enabled: !veyra.vfgPerfOptimizedLocked && veyra.vfgPerfOptimizedAvailable
-                                opacity: enabled ? 1 : 0.72
-                                hint: veyra.vfgPerfOptimizedLocked
-                                    ? qsTr("AMD 显卡固定使用性能优化版（DirectML + HLSL 缓存引擎），不支持关闭")
-                                    : !veyra.vfgPerfOptimizedAvailable
-                                        ? qsTr("未检测到 DirectML / ONNX Runtime 运行组件，当前自动回退原版 CUDA VFG")
-                                        : veyra.vfgPerfOptimized
-                                            ? qsTr("默认开启 · 高/中档使用 DirectML + HLSL 缓存引擎（3X 及以上大幅提速、免补丁调节光流分辨率）；关闭可回到原版 CUDA VFG")
-                                            : qsTr("已关闭 · 当前使用原版 NVIDIA CUDA VFG；开启后高/中档将改用 DirectML + HLSL 缓存引擎提速")
-                                VSwitch {
-                                    objectName: "list-vfg-perf-optimized"
-                                    checked: veyra.vfgPerfOptimized
-                                    enabled: !veyra.vfgPerfOptimizedLocked && veyra.vfgPerfOptimizedAvailable
-                                    onToggled: checked => veyra.vfgPerfOptimized = checked
-                                }
-                            }
-                            VRow {
-                                label: qsTr("DLSS 性能模式")
-                                visible: veyra.fgBackendName === "dlss"
-                                enabled: veyra.dlssgLiteAvailable
-                                opacity: enabled ? 1 : 0.5
-                                hint: veyra.dlssgLiteHint
-                                VSwitch {
-                                    objectName: "list-dlssg-lite"
-                                    checked: veyra.dlssgLite
-                                    onToggled: checked => veyra.dlssgLite = checked
-                                }
-                            }
-                            VRow {
-                                label: qsTr("VFG 补帧画质")
-                                visible: veyra.fgBackendName === "vfg"
-                                hint: veyra.vfgPerfOptimizedLocked
-                                    ? qsTr("AMD 显卡当前支持 VFG 高档与中档（DirectML + HLSL 性能优化版）")
-                                    : qsTr("高：边缘最稳（30→60 推荐）· 混合：关键帧高画质、过渡帧省性能（3X/4X 推荐）· 中 / 低：显卡吃紧时用")
-                                VSelect {
-                                    objectName: "list-vfg-quality"
-                                    options: veyra.vfgQualityChoices
-                                    value: {
-                                        const cur = String(veyra.vfgQuality)
-                                        const hit = options.find(o => o.id === cur)
-                                        return hit ? hit.label : (options[0] ? options[0].label : "")
-                                    }
-                                    onPicked: id => veyra.vfgQuality = Number(id)
-                                }
-                            }
-                            Rectangle {
-                                objectName: "list-vfg-ada-lock-banner"
-                                visible: veyra.fgBackendName === "vfg" && !!veyra.vfgAdaMediumLocked
-                                Layout.fillWidth: true
-                                Layout.topMargin: 4
-                                Layout.bottomMargin: 4
-                                implicitHeight: listVfgAdaLockCol.implicitHeight + 16
-                                radius: Theme.rCtl
-                                color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.13 : 0.14)
-                                border.width: 1
-                                border.color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.40 : 0.42)
+                            StudioEditorGrid {
+                                objectName: "studio-fg-grid"
+                                maxColumns: root.studio && layoutModel.dockBelow ? 3 : 1
+                                singleSpacing: 2
                                 ColumnLayout {
-                                    id: listVfgAdaLockCol
-                                    anchors.fill: parent
-                                    anchors.margins: 8
-                                    spacing: 4
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 6
-                                        VIcon { name: "alert"; size: 13; color: Theme.warn }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: qsTr("已记录 VFG 中档显存故障锁")
-                                            color: Theme.warn
-                                            font.family: Theme.fontUi
-                                            font.pixelSize: Theme.fsBody
-                                            font.weight: Font.DemiBold
-                                            elide: Text.ElideRight
-                                        }
-                                        VButton {
-                                            objectName: "list-vfg-ada-clear-lock"
-                                            text: qsTr("清除锁低记录")
-                                            ghost: true
-                                            onClicked: if (veyra.clearVfgAdaMediumLock) veyra.clearVfgAdaMediumLock()
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    spacing: 2
+                                    VRow {
+                                        label: qsTr("补帧方式")
+                                        hint: veyra.fgProviderText
+                                        VSelect {
+                                            id: fgBackendSelect
+                                            objectName: "list-fg-backend"
+                                            options: veyra.fgBackendChoices
+                                            value: (fgCard.backendOption || options[0] || {}).label || ""
+                                            displayValue: Support.fgBackendShortLabel(selectedOption) || value
+                                            onPicked: id => veyra.fgBackendName = id
                                         }
                                     }
-                                    Text {
+                                    AnrDownloadRow {}
+                                    VRow {
+                                        label: qsTr("补帧运动来源")
+                                        visible: veyra.fgBackendName !== "vfg"
+                                        hint: veyra.amdFlowObjectForcesMotion ? qsTr("AMD 前景稳流已选用光流") :
+                                            qsTr("XeSS 默认零运动；FSR 仍有自身的光流计算")
+                                        VSeg {
+                                            objectName: "list-fg-motion"
+                                            enabled: !veyra.amdFlowObjectForcesMotion
+                                            options: [{id:"0",label:qsTr("零运动")},{id:"1",label:qsTr("光流")}]
+                                            current: String(veyra.fgMotionSource)
+                                            onPicked: id => veyra.fgMotionSource = Number(id)
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("倍率")
+                                        // 档位与作者原版一致（只有数字档）；自动选择由下方独立开关控制。
+                                        hint: veyra.fgDisplayHint.length > 0 ? veyra.fgDisplayHint : veyra.fgMaxMultiplier + qsTr("X 为上限")
+                                        hintColor: veyra.fgDisplayHint.length > 0 ? Theme.warn : Theme.t3
+                                        VSeg {
+                                            visible: veyra.fgBackendName !== "vfg"
+                                            options: veyra.fgMultiplierChoices
+                                            current: String(veyra.fgMultiplier)
+                                            onPicked: id => veyra.fgMultiplier = parseInt(id)
+                                        }
+                                        VSelect {
+                                            objectName: "list-vfg-multiplier"
+                                            visible: veyra.fgBackendName === "vfg"
+                                            options: veyra.fgMultiplierChoices
+                                            value: String(veyra.fgMultiplier) + "X"
+                                            onPicked: id => veyra.fgMultiplier = Number(id)
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("性能优化版")
+                                        visible: veyra.fgBackendName === "vfg"
+                                        enabled: !veyra.vfgPerfOptimizedLocked && veyra.vfgPerfOptimizedAvailable
+                                        opacity: enabled ? 1 : 0.72
+                                        hint: veyra.vfgPerfOptimizedLocked
+                                            ? qsTr("AMD 显卡固定使用性能优化版（DirectML + HLSL 缓存引擎），不支持关闭")
+                                            : !veyra.vfgPerfOptimizedAvailable
+                                                ? qsTr("未检测到 DirectML / ONNX Runtime 运行组件，当前自动回退原版 CUDA VFG")
+                                                : veyra.vfgPerfOptimized
+                                                    ? qsTr("默认开启 · 高/中档使用 DirectML + HLSL 缓存引擎（3X 及以上大幅提速、免补丁调节光流分辨率）；关闭可回到原版 CUDA VFG")
+                                                    : qsTr("已关闭 · 当前使用原版 NVIDIA CUDA VFG；开启后高/中档将改用 DirectML + HLSL 缓存引擎提速")
+                                        VSwitch {
+                                            objectName: "list-vfg-perf-optimized"
+                                            checked: veyra.vfgPerfOptimized
+                                            enabled: !veyra.vfgPerfOptimizedLocked && veyra.vfgPerfOptimizedAvailable
+                                            onToggled: checked => veyra.vfgPerfOptimized = checked
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("DLSS 性能模式")
+                                        visible: veyra.fgBackendName === "dlss"
+                                        enabled: veyra.dlssgLiteAvailable
+                                        opacity: enabled ? 1 : 0.5
+                                        hint: veyra.dlssgLiteHint
+                                        VSwitch {
+                                            objectName: "list-dlssg-lite"
+                                            checked: veyra.dlssgLite
+                                            onToggled: checked => veyra.dlssgLite = checked
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("VFG 补帧画质")
+                                        visible: veyra.fgBackendName === "vfg"
+                                        hint: veyra.vfgPerfOptimizedLocked
+                                            ? qsTr("AMD 显卡当前支持 VFG 高档与中档（DirectML + HLSL 性能优化版）")
+                                            : qsTr("高：边缘最稳（30→60 推荐）· 混合：关键帧高画质、过渡帧省性能（3X/4X 推荐）· 中 / 低：显卡吃紧时用")
+                                        VSelect {
+                                            objectName: "list-vfg-quality"
+                                            options: veyra.vfgQualityChoices
+                                            value: {
+                                                const cur = String(veyra.vfgQuality)
+                                                const hit = options.find(o => o.id === cur)
+                                                return hit ? hit.label : (options[0] ? options[0].label : "")
+                                            }
+                                            onPicked: id => veyra.vfgQuality = Number(id)
+                                        }
+                                    }
+                                    Rectangle {
+                                        objectName: "list-vfg-ada-lock-banner"
+                                        visible: veyra.fgBackendName === "vfg" && !!veyra.vfgAdaMediumLocked
                                         Layout.fillWidth: true
-                                        wrapMode: Text.WordWrap
-                                        text: qsTr("此前检测到当前显卡和驱动运行 VFG 中档时触发 CUDA 显存访问错误，已自动避开中档（保留高档或改用低档）。更新驱动或重启显卡设备后可清除记录重试。")
-                                        color: Theme.t2
-                                        font.family: Theme.fontUi
-                                        font.pixelSize: Theme.fsSmall
+                                        Layout.topMargin: 4
+                                        Layout.bottomMargin: 4
+                                        implicitHeight: listVfgAdaLockCol.implicitHeight + 16
+                                        radius: Theme.rCtl
+                                        color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.13 : 0.14)
+                                        border.width: 1
+                                        border.color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.40 : 0.42)
+                                        ColumnLayout {
+                                            id: listVfgAdaLockCol
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            spacing: 4
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 6
+                                                VIcon { name: "alert"; size: 13; color: Theme.warn }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("已记录 VFG 中档显存故障锁")
+                                                    color: Theme.warn
+                                                    font.family: Theme.fontUi
+                                                    font.pixelSize: Theme.fsBody
+                                                    font.weight: Font.DemiBold
+                                                    elide: Text.ElideRight
+                                                }
+                                                VButton {
+                                                    objectName: "list-vfg-ada-clear-lock"
+                                                    text: qsTr("清除锁低记录")
+                                                    ghost: true
+                                                    onClicked: if (veyra.clearVfgAdaMediumLock) veyra.clearVfgAdaMediumLock()
+                                                }
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                wrapMode: Text.WordWrap
+                                                text: qsTr("此前检测到当前显卡和驱动运行 VFG 中档时触发 CUDA 显存访问错误，已自动避开中档（保留高档或改用低档）。更新驱动或重启显卡设备后可清除记录重试。")
+                                                color: Theme.t2
+                                                font.family: Theme.fontUi
+                                                font.pixelSize: Theme.fsSmall
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        objectName: "list-vfg-ada-caution-banner"
+                                        visible: veyra.fgBackendName === "vfg" && !!veyra.isAdaGpu && !veyra.vfgAdaMediumLocked && ((veyra.vfgQuality === 1 && !(veyra.vfgPerfOptimized && veyra.vfgPerfOptimizedAvailable)) || veyra.vfgQuality === 3 || veyra.vfgQuality === 5)
+                                        Layout.fillWidth: true
+                                        Layout.topMargin: 4
+                                        Layout.bottomMargin: 4
+                                        implicitHeight: listVfgAdaCautionCol.implicitHeight + 16
+                                        radius: Theme.rCtl
+                                        color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.10 : 0.11)
+                                        border.width: 1
+                                        border.color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.32 : 0.34)
+                                        ColumnLayout {
+                                            id: listVfgAdaCautionCol
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            spacing: 3
+                                            RowLayout {
+                                                spacing: 6
+                                                VIcon { name: "info"; size: 13; color: Theme.warn }
+                                                Text {
+                                                    text: qsTr("RTX 40（Ada）VFG 中档兼容提示")
+                                                    color: Theme.warn
+                                                    font.family: Theme.fontUi
+                                                    font.pixelSize: Theme.fsBody
+                                                    font.weight: Font.DemiBold
+                                                }
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                wrapMode: Text.WordWrap
+                                                text: qsTr("NVIDIA VFG SDK 1.3.0 的中档模型在部分 RTX 40 冷启动驱动状态下可能触发 CUDA 700 显存故障。建议优先选用「高」「高+低」或「低」档；若中档异常，可在设备管理器重启显卡设备或重启 Veyra 后改用高/低档。")
+                                                color: Theme.t2
+                                                font.family: Theme.fontUi
+                                                font.pixelSize: Theme.fsSmall
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        objectName: "list-fg-effective-banner"
+                                        visible: (veyra.fgEffectiveBadge || "").length > 0
+                                        Layout.fillWidth: true
+                                        Layout.topMargin: 4
+                                        Layout.bottomMargin: 4
+                                        implicitHeight: fgEffCol.implicitHeight + 16
+                                        radius: Theme.rCtl
+                                        color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.13 : 0.14)
+                                        border.width: 1
+                                        border.color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.40 : 0.42)
+                                        ColumnLayout {
+                                            id: fgEffCol
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            spacing: 3
+                                            RowLayout {
+                                                spacing: 6
+                                                VIcon { name: "alert"; size: 13; color: Theme.warn }
+                                                Text {
+                                                    text: veyra.fgEffectiveBadge || ""
+                                                    color: Theme.warn
+                                                    font.family: Theme.fontUi
+                                                    font.pixelSize: Theme.fsBody
+                                                    font.weight: Font.DemiBold
+                                                }
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                wrapMode: Text.WordWrap
+                                                text: veyra.fgEffectiveDetail || ""
+                                                color: Theme.t2
+                                                font.family: Theme.fontUi
+                                                font.pixelSize: Theme.fsSmall
+                                            }
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("VFG 渲染分辨率")
+                                        visible: veyra.fgBackendName === "vfg" && (veyra.vfgQuality === 1 || veyra.vfgQuality === 3 || veyra.vfgQuality === 5)
+                                        hint: qsTr("提高「中」档内部运动计算分辨率（默认 540p）：720p/864p 可显著消除树叶与文字模糊且低占用；1080p 适合慢镜头，极快镜头下可能缩小运动捕捉范围（支持 RTX 30 / 40 / 50 与 AMD 显卡）")
+                                        VSelect {
+                                            objectName: "list-vfg-flow-resolution"
+                                            options: [
+                                                {id:"540", label:qsTr("540p（默认）")},
+                                                {id:"720", label:qsTr("720p（高清节能）")},
+                                                {id:"864", label:qsTr("864p（推荐甜点）")},
+                                                {id:"1080", label:qsTr("1080p（极致清晰）")}
+                                            ]
+                                            value: {
+                                                const cur = String(veyra.vfgFlowResolution)
+                                                const hit = options.find(o => o.id === cur)
+                                                return hit ? hit.label : options[0].label
+                                            }
+                                            onPicked: id => veyra.vfgFlowResolution = Number(id)
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("VFG 渲染分辨率")
+                                        visible: veyra.fgBackendName === "vfg" && veyra.vfgQuality === 2
+                                        readonly property bool nativeDmlScale: veyra.vfgPerfOptimized && veyra.vfgPerfOptimizedAvailable
+                                        hint: nativeDmlScale
+                                            ? qsTr("调节「高」档内部光流短边（性能优化版原生支持，无需修改二进制）：540p 为原画质默认；480p/384p 可显著降低显卡负载")
+                                            : qsTr("实验选项：降低「高」档内部光流短边以节省显卡占用（默认 540p 原画质；如发现果冻或鬼影请切回 540p 默认）")
+                                        VSelect {
+                                            objectName: "list-vfg-high-flow-resolution"
+                                            options: parent.nativeDmlScale ? [
+                                                {id:"540", label:qsTr("540p（默认）")},
+                                                {id:"480", label:qsTr("480p（节能推荐）")},
+                                                {id:"448", label:qsTr("448p（省显卡）")},
+                                                {id:"416", label:qsTr("416p（轻载）")},
+                                                {id:"384", label:qsTr("384p（极速）")}
+                                            ] : [
+                                                {id:"540", label:qsTr("540p（默认）")},
+                                                {id:"480", label:qsTr("480p（节能 · 实验）")},
+                                                {id:"448", label:qsTr("448p（省显卡 · 实验）")}
+                                            ]
+                                            value: {
+                                                const cur = String(veyra.vfgHighFlowResolution)
+                                                const hit = options.find(o => o.id === cur)
+                                                return hit ? hit.label : options[0].label
+                                            }
+                                            onPicked: id => veyra.vfgHighFlowResolution = Number(id)
+                                        }
+                                    }
+                                    VRow {
+                                        objectName: "list-fg-smooth"
+                                        visible: veyra.fgEnabled && veyra.fgBackendName === "vfg"
+                                        label: qsTr("补帧丝滑")
+                                        hint: qsTr("默认关闭。与「60→30（智能兼容）」去重绑定，开启后自动切换；仅采集卡 2X 补帧生效：游戏自身掉帧导致帧对拉长时临时补 3X 让画面均匀，代价是约增加 16.7 ms 延迟，拉长帧对会多生成一帧。")
+                                        VSwitch {
+                                            objectName: "list-fg-smooth-switch"
+                                            checked: veyra.fgSmooth === true
+                                            onToggled: v => { veyra.fgSmooth = v }
+                                        }
+                                    }
+                                    VRow {
+                                        visible: veyra.fgEnabled
+                                        enabled: veyra.fgBackendName !== "xess"
+                                        opacity: enabled ? 1 : 0.45
+                                        label: qsTr("画面边缘修补")
+                                        hint: qsTr("默认关闭 · 高速移动时修补画面四周刚进出画面的内容（重影、错位块），纯 VFG 下采用超轻边缘算法不占光流引擎。XeSS 补帧不支持。")
+                                        VSwitch {
+                                            objectName: "list-fg-border-guard"
+                                            checked: veyra.edgeRepair
+                                            onToggled: checked => veyra.edgeRepair = checked
+                                        }
                                     }
                                 }
-                            }
-                            Rectangle {
-                                objectName: "list-vfg-ada-caution-banner"
-                                visible: veyra.fgBackendName === "vfg" && !!veyra.isAdaGpu && !veyra.vfgAdaMediumLocked && ((veyra.vfgQuality === 1 && !(veyra.vfgPerfOptimized && veyra.vfgPerfOptimizedAvailable)) || veyra.vfgQuality === 3 || veyra.vfgQuality === 5)
-                                Layout.fillWidth: true
-                                Layout.topMargin: 4
-                                Layout.bottomMargin: 4
-                                implicitHeight: listVfgAdaCautionCol.implicitHeight + 16
-                                radius: Theme.rCtl
-                                color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.10 : 0.11)
-                                border.width: 1
-                                border.color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.32 : 0.34)
+                                VSubGroup {
+                                    id: fgFlowGroup
+                                    objectName: "list-fg-flow-group"
+                                    instantExpansion: root.onboardingActive
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: Theme.studio ? 0 : 6
+                                    Layout.alignment: Qt.AlignTop
+                                    label: qsTr("运动追踪（光流）与边缘保护")
+                                    count: veyra.opticalFlowChoice === 1 ? 7 : 4
+                                    expanded: true
+                                    VRow {
+                                        label: qsTr("光流算法")
+                                        hint: qsTr("补帧与画质增强共用 · 每帧只算一次")
+                                        VSelect {
+                                            objectName: "list-flow-choice"
+                                            options: [Support.option(veyra,"0","NVIDIA NVOF","flow0"),Support.option(veyra,"1","AMD FidelityFX","flow1")]
+                                            value: options[veyra.opticalFlowChoice]?.label ?? (veyra.opticalFlowChoice === 2 ? qsTr("GPU DIS 已移除，请重选") : qsTr("未知配置"))
+                                            onPicked: id => veyra.setOpticalFlowChoice(Number(id))
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("人物边缘防重影（边缘神盾）")
+                                        hint: qsTr("减少 DLSS / FSR / ANR 及光流模式 XeSS 补帧时的人物边缘撕裂与果冻感（VFG 无需开启）")
+                                        VSwitch {
+                                            objectName: "list-edge-aegis"
+                                            checked: veyra.edgeAegis
+                                            onToggled: checked => veyra.edgeAegis = checked
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("AMD 光流省性能档")
+                                        hint: qsTr("降低动态计算分辨率（约省 50% 光流耗时），4K 仅开画质增强或显卡吃紧时开可明显减掉帧")
+                                        visible: veyra.opticalFlowChoice === 1
+                                        VSwitch {
+                                            objectName: "list-amd-half"
+                                            checked: veyra.amdFlowHalf
+                                            onToggled: checked => veyra.amdFlowHalf = checked
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("建筑/周期纹理稳流")
+                                        hint: qsTr("多尺度金字塔仿射平面 + 48px 平滑滤波与 1/4 分辨率 XeSS 运动场，免着色器编译等待，推荐用于第三人称人物头肩与围栏/玻璃幕墙等重复纹理")
+                                        visible: veyra.opticalFlowChoice === 1
+                                        VSwitch {
+                                            objectName: "list-amd-flow-pyramid"
+                                            checked: veyra.amdFlowPyramid
+                                            onToggled: checked => veyra.amdFlowPyramid = checked
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("AMD 前景稳流")
+                                        hint: qsTr("在平滑稳流基础上叠加前景轮廓分割与深度分离（object-8），进一步压低背景拖影；首次启用需编译前景着色器，编译期间自动以平滑稳流过渡")
+                                        visible: veyra.opticalFlowChoice === 1
+                                        VSwitch {
+                                            objectName: "list-amd-flow-object"
+                                            checked: veyra.amdFlowObject
+                                            onToggled: checked => veyra.amdFlowObject = checked
+                                        }
+                                    }
+                                    VRow {
+                                        label: qsTr("运动估算质量")
+                                        VSeg {
+                                            objectName: "list-flow-quality"
+                                            options: [{ id: "0", label: qsTr("性能") }, { id: "1", label: qsTr("平衡") }, { id: "2", label: qsTr("质量") }]
+                                            current: String(veyra.flowQuality)
+                                            onPicked: id => veyra.flowQuality = Number(id)
+                                        }
+                                    }
+                                    DedupModeRow { id: dedupRow; backend: veyra; namePrefix: "list" }
+                                }
                                 ColumnLayout {
-                                    id: listVfgAdaCautionCol
-                                    anchors.fill: parent
-                                    anchors.margins: 8
-                                    spacing: 3
-                                    RowLayout {
-                                        spacing: 6
-                                        VIcon { name: "info"; size: 13; color: Theme.warn }
-                                        Text {
-                                            text: qsTr("RTX 40（Ada）VFG 中档兼容提示")
-                                            color: Theme.warn
-                                            font.family: Theme.fontUi
-                                            font.pixelSize: Theme.fsBody
-                                            font.weight: Font.DemiBold
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    spacing: 2
+                                    NvidiaLowLatencyEditor { namePrefix: "list" }
+                                    VRow {
+                                        visible: !veyra.nvidiaLowLatencyAvailable
+                                        label: qsTr("低延迟队列")
+                                        // XeSS owns Present for its generated frames, so the
+                                        // presenter turns the queue off (VideoPresenter.cpp).
+                                        hint: veyra.presentationOwned ? qsTr("XeSS 自行调度呈现，此项当前不生效，选择会保留") : qsTr("减少处理排队")
+                                        VSwitch {
+                                            objectName: "list-low-queue"
+                                            checked: veyra.fgLowQueue
+                                            onToggled: checked => veyra.fgLowQueue = checked
                                         }
                                     }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        wrapMode: Text.WordWrap
-                                        text: qsTr("NVIDIA VFG SDK 1.3.0 的中档模型在部分 RTX 40 冷启动驱动状态下可能触发 CUDA 700 显存故障。建议优先选用「高」「高+低」或「低」档；若中档异常，可在设备管理器重启显卡设备或重启 Veyra 后改用高/低档。")
-                                        color: Theme.t2
-                                        font.family: Theme.fontUi
-                                        font.pixelSize: Theme.fsSmall
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                objectName: "list-fg-effective-banner"
-                                visible: (veyra.fgEffectiveBadge || "").length > 0
-                                Layout.fillWidth: true
-                                Layout.topMargin: 4
-                                Layout.bottomMargin: 4
-                                implicitHeight: fgEffCol.implicitHeight + 16
-                                radius: Theme.rCtl
-                                color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.13 : 0.14)
-                                border.width: 1
-                                border.color: Qt.rgba(Theme.warn.r, Theme.warn.g, Theme.warn.b, Theme.light ? 0.40 : 0.42)
-                                ColumnLayout {
-                                    id: fgEffCol
-                                    anchors.fill: parent
-                                    anchors.margins: 8
-                                    spacing: 3
-                                    RowLayout {
-                                        spacing: 6
-                                        VIcon { name: "alert"; size: 13; color: Theme.warn }
-                                        Text {
-                                            text: veyra.fgEffectiveBadge || ""
-                                            color: Theme.warn
-                                            font.family: Theme.fontUi
-                                            font.pixelSize: Theme.fsBody
-                                            font.weight: Font.DemiBold
-                                        }
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        wrapMode: Text.WordWrap
-                                        text: veyra.fgEffectiveDetail || ""
-                                        color: Theme.t2
-                                        font.family: Theme.fontUi
-                                        font.pixelSize: Theme.fsSmall
-                                    }
-                                }
-                            }
-                            VRow {
-                                label: qsTr("VFG 渲染分辨率")
-                                visible: veyra.fgBackendName === "vfg" && (veyra.vfgQuality === 1 || veyra.vfgQuality === 3 || veyra.vfgQuality === 5)
-                                hint: qsTr("提高「中」档内部运动计算分辨率（默认 540p）：720p/864p 可显著消除树叶与文字模糊且低占用；1080p 适合慢镜头，极快镜头下可能缩小运动捕捉范围（支持 RTX 30 / 40 / 50 与 AMD 显卡）")
-                                VSelect {
-                                    objectName: "list-vfg-flow-resolution"
-                                    options: [
-                                        {id:"540", label:qsTr("540p（默认）")},
-                                        {id:"720", label:qsTr("720p（高清节能）")},
-                                        {id:"864", label:qsTr("864p（推荐甜点）")},
-                                        {id:"1080", label:qsTr("1080p（极致清晰）")}
-                                    ]
-                                    value: {
-                                        const cur = String(veyra.vfgFlowResolution)
-                                        const hit = options.find(o => o.id === cur)
-                                        return hit ? hit.label : options[0].label
-                                    }
-                                    onPicked: id => veyra.vfgFlowResolution = Number(id)
-                                }
-                            }
-                            VRow {
-                                label: qsTr("VFG 渲染分辨率")
-                                visible: veyra.fgBackendName === "vfg" && veyra.vfgQuality === 2
-                                readonly property bool nativeDmlScale: veyra.vfgPerfOptimized && veyra.vfgPerfOptimizedAvailable
-                                hint: nativeDmlScale
-                                    ? qsTr("调节「高」档内部光流短边（性能优化版原生支持，无需修改二进制）：540p 为原画质默认；480p/384p 可显著降低显卡负载")
-                                    : qsTr("实验选项：降低「高」档内部光流短边以节省显卡占用（默认 540p 原画质；如发现果冻或鬼影请切回 540p 默认）")
-                                VSelect {
-                                    objectName: "list-vfg-high-flow-resolution"
-                                    options: parent.nativeDmlScale ? [
-                                        {id:"540", label:qsTr("540p（默认）")},
-                                        {id:"480", label:qsTr("480p（节能推荐）")},
-                                        {id:"448", label:qsTr("448p（省显卡）")},
-                                        {id:"416", label:qsTr("416p（轻载）")},
-                                        {id:"384", label:qsTr("384p（极速）")}
-                                    ] : [
-                                        {id:"540", label:qsTr("540p（默认）")},
-                                        {id:"480", label:qsTr("480p（节能 · 实验）")},
-                                        {id:"448", label:qsTr("448p（省显卡 · 实验）")}
-                                    ]
-                                    value: {
-                                        const cur = String(veyra.vfgHighFlowResolution)
-                                        const hit = options.find(o => o.id === cur)
-                                        return hit ? hit.label : options[0].label
-                                    }
-                                    onPicked: id => veyra.vfgHighFlowResolution = Number(id)
-                                }
-                            }
-                            VRow {
-                                objectName: "list-fg-smooth"
-                                visible: veyra.fgEnabled && veyra.fgBackendName === "vfg"
-                                label: qsTr("补帧丝滑")
-                                hint: qsTr("默认关闭。与「60→30（智能兼容）」去重绑定，开启后自动切换；仅采集卡 2X 补帧生效：游戏自身掉帧导致帧对拉长时临时补 3X 让画面均匀，代价是约增加 16.7 ms 延迟，拉长帧对会多生成一帧。")
-                                VSwitch {
-                                    objectName: "list-fg-smooth-switch"
-                                    checked: veyra.fgSmooth === true
-                                    onToggled: v => { veyra.fgSmooth = v }
-                                }
-                            }
-                            VRow {
-                                visible: veyra.fgEnabled
-                                enabled: veyra.fgBackendName !== "xess"
-                                opacity: enabled ? 1 : 0.45
-                                label: qsTr("画面边缘修补")
-                                hint: qsTr("默认关闭 · 高速移动时修补画面四周刚进出画面的内容（重影、错位块），纯 VFG 下采用超轻边缘算法不占光流引擎。XeSS 补帧不支持。")
-                                VSwitch {
-                                    objectName: "list-fg-border-guard"
-                                    checked: veyra.edgeRepair
-                                    onToggled: checked => veyra.edgeRepair = checked
-                                }
-                            }
-                            VSubGroup {
-                                id: fgFlowGroup
-                                objectName: "list-fg-flow-group"
-                                instantExpansion: root.onboardingActive
-                                Layout.fillWidth: true
-                                Layout.topMargin: 6
-                                label: qsTr("运动追踪（光流）与边缘保护")
-                                count: veyra.opticalFlowChoice === 1 ? 7 : 4
-                                expanded: true
-                                VRow {
-                                    label: qsTr("光流算法")
-                                    hint: qsTr("补帧与画质增强共用 · 每帧只算一次")
-                                    VSelect {
-                                        objectName: "list-flow-choice"
-                                        options: [Support.option(veyra,"0","NVIDIA NVOF","flow0"),Support.option(veyra,"1","AMD FidelityFX","flow1")]
-                                        value: options[veyra.opticalFlowChoice]?.label ?? (veyra.opticalFlowChoice === 2 ? qsTr("GPU DIS 已移除，请重选") : qsTr("未知配置"))
-                                        onPicked: id => veyra.setOpticalFlowChoice(Number(id))
-                                    }
-                                }
-                                VRow {
-                                    label: qsTr("人物边缘防重影（边缘神盾）")
-                                    hint: qsTr("减少 DLSS / FSR / ANR 及光流模式 XeSS 补帧时的人物边缘撕裂与果冻感（VFG 无需开启）")
-                                    VSwitch {
-                                        objectName: "list-edge-aegis"
-                                        checked: veyra.edgeAegis
-                                        onToggled: checked => veyra.edgeAegis = checked
-                                    }
-                                }
-                                VRow {
-                                    label: qsTr("AMD 光流省性能档")
-                                    hint: qsTr("降低动态计算分辨率（约省 50% 光流耗时），4K 仅开画质增强或显卡吃紧时开可明显减掉帧")
-                                    visible: veyra.opticalFlowChoice === 1
-                                    VSwitch {
-                                        objectName: "list-amd-half"
-                                        checked: veyra.amdFlowHalf
-                                        onToggled: checked => veyra.amdFlowHalf = checked
-                                    }
-                                }
-                                VRow {
-                                    label: qsTr("建筑/周期纹理稳流")
-                                    hint: qsTr("多尺度金字塔仿射平面 + 48px 平滑滤波与 1/4 分辨率 XeSS 运动场，免着色器编译等待，推荐用于第三人称人物头肩与围栏/玻璃幕墙等重复纹理")
-                                    visible: veyra.opticalFlowChoice === 1
-                                    VSwitch {
-                                        objectName: "list-amd-flow-pyramid"
-                                        checked: veyra.amdFlowPyramid
-                                        onToggled: checked => veyra.amdFlowPyramid = checked
-                                    }
-                                }
-                                VRow {
-                                    label: qsTr("AMD 前景稳流")
-                                    hint: qsTr("在平滑稳流基础上叠加前景轮廓分割与深度分离（object-8），进一步压低背景拖影；首次启用需编译前景着色器，编译期间自动以平滑稳流过渡")
-                                    visible: veyra.opticalFlowChoice === 1
-                                    VSwitch {
-                                        objectName: "list-amd-flow-object"
-                                        checked: veyra.amdFlowObject
-                                        onToggled: checked => veyra.amdFlowObject = checked
-                                    }
-                                }
-                                VRow {
-                                    label: qsTr("运动估算质量")
-                                    VSeg {
-                                        objectName: "list-flow-quality"
-                                        options: [{ id: "0", label: qsTr("性能") }, { id: "1", label: qsTr("平衡") }, { id: "2", label: qsTr("质量") }]
-                                        current: String(veyra.flowQuality)
-                                        onPicked: id => veyra.flowQuality = Number(id)
-                                    }
-                                }
-                                DedupModeRow { id: dedupRow; backend: veyra; namePrefix: "list" }
-                            }
-                            NvidiaLowLatencyEditor { namePrefix: "list" }
-                            VRow {
-                                visible: !veyra.nvidiaLowLatencyAvailable
-                                label: qsTr("低延迟队列")
-                                // XeSS owns Present for its generated frames, so the
-                                // presenter turns the queue off (VideoPresenter.cpp).
-                                hint: veyra.presentationOwned ? qsTr("XeSS 自行调度呈现，此项当前不生效，选择会保留") : qsTr("减少处理排队")
-                                VSwitch {
-                                    objectName: "list-low-queue"
-                                    checked: veyra.fgLowQueue
-                                    onToggled: checked => veyra.fgLowQueue = checked
                                 }
                             }
                         }
@@ -3044,6 +3130,7 @@ VPage {
                     // --- 声音 -------------------------------------------------
                     ProAudioPanel {
                         id: audioCol
+                        wideDock: root.studio && layoutModel.dockBelow
                         Layout.fillWidth: true
                         visible: root.tab === "audio"
                     }
@@ -3070,6 +3157,7 @@ VPage {
             RowLayout {
                 id: inspFooter
                 objectName: "pro-inspector-footer"
+                visible: !root.studio
                 Layout.fillWidth: true
                 Layout.margins: insp.height < 240 ? 6 : 10
                 spacing: 8
@@ -3084,7 +3172,7 @@ VPage {
                     font.family: Theme.fontUi
                     font.pixelSize: Theme.fsSmall
                     wrapMode: Text.Wrap
-                    maximumLineCount: insp.height < 240 ? 1 : 4
+                    maximumLineCount: root.studio || insp.height < 240 ? 1 : 4
                     elide: Text.ElideRight
                     HoverHandler { id: inspectorStatusHover }
                     ToolTip.visible: inspectorStatusHover.hovered && inspectorStatus.truncated
@@ -3092,6 +3180,7 @@ VPage {
                 }
                 VButton {
                     objectName: "pro-reset-current-page"
+                    id: resetAll
                     Layout.alignment: Qt.AlignTop
                     ghost: true
                     text: qsTr("全部还原")
@@ -3127,7 +3216,7 @@ VPage {
             anchors.bottom: parent.bottom
             anchors.leftMargin: 10
             anchors.rightMargin: 10
-            anchors.bottomMargin: inspFooter.height + (insp.height < 240 ? 12 : 20) + 8
+            anchors.bottomMargin: root.studio ? 8 : inspFooter.height + (insp.height < 240 ? 12 : 20) + 8
             height: fgCalloutRow.implicitHeight + 16
             radius: Theme.rCtl
             color: Theme.light ? Qt.rgba(0.99, 0.96, 0.90, 0.97) : Qt.rgba(0.16, 0.12, 0.08, 0.96)
@@ -3259,7 +3348,7 @@ VPage {
             : []
         items: (scenarios.length > 0 ? [{ head: qsTr("推荐场景方案（按显卡自动适配）") }].concat(scenarios).concat([{ head: qsTr("已保存与内置预设") }]) : [])
             .concat(veyra.presets.filter(p => p.nodeMode === (veyra.nodeMode === 1))
-                .map(p => ({ label: p.name, note: p.note, checked: p.name === veyra.currentPresetName,
+                .map(p => ({ label: p.name, note: p.note, checked: p.name === Theme.presetLabel(veyra),
                              tag: p.builtin ? qsTr("内置") : "", preset: p.index })))
             .concat([{ sep: true },
                      { label: qsTr("把当前设置另存为预设…"), icon: "plus", act: "save" },
