@@ -455,6 +455,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     auto args = std::move(initialArgs);
     for (;;) {
         auto playerArgs = args;
+
+        // Make Studio the default even after an updater-initiated restart.
+        if (std::find(playerArgs.begin(), playerArgs.end(), L"--studio-ui") == playerArgs.end())
+            playerArgs.insert(playerArgs.begin(), L"--studio-ui");
         playerArgs.insert(playerArgs.begin(), L"--managed-portable");
         const auto currentProfile = resolveProfile(root, playerArgs);
         instance::clearOwnerStamp(currentProfile);

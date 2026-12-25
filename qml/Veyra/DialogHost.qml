@@ -124,7 +124,10 @@ Item {
     }
     Connections {
         target: veyra.updates.portable
-        function onInstallationReady() { host.open("update") }
+        function onInstallationReady() {
+            // Background preparation must not interrupt fullscreen playback.
+            if (!Theme.studio) host.open("update")
+        }
     }
 
     Connections {

@@ -42,6 +42,14 @@ std::filesystem::path shaderDirectory()
 
 std::filesystem::path localRuntimeDirectory() {
     const auto root=applicationRoot();
+    // Personal GPU components live outside app/ and rollback/. Never put them in an update ZIP.
+    const auto& managed = managedRoot();
+    if (!managed.empty() && portable::packageFlavor(managed) == "NVIDIA") {
+        // The NR adapter also validates this exact runtime/experimental suffix.
+        const auto external = managed / "runtime" / "experimental";
+        std::error_code ec;
+        if (std::filesystem::is_directory(external, ec)) return external;
+    }
     return std::filesystem::exists(root/"runtime")?root/"runtime"/"experimental":root/"runtime_local"/"nvidia";
 }
 std::filesystem::path localDataDirectory() { return applicationRoot() / "runtime_local"; }

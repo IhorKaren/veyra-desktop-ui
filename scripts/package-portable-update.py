@@ -8,6 +8,7 @@ from pathlib import Path, PureWindowsPath
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -221,12 +222,23 @@ def inspect_bundle(path, version, flavor, test_build, public_key):
 
 def sign(args):
     openssl = str(args.openssl.resolve(strict=True))
-    key = str(args.key.resolve(strict=True))
-    public_der = subprocess.check_output([openssl, "pkey", "-in", key, "-pubout", "-outform", "DER"], timeout=120)
+    # An OS key store can pipe an in-memory PEM. Keep the normal offline OpenSSL path as well.
+    signer = None
+    if str(args.key) == "-":
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        signer = serialization.load_pem_private_key(sys.stdin.buffer.read(16384), password=None)
+        if not isinstance(signer, Ed25519PrivateKey):
+            raise ValueError("expected an Ed25519 private key")
+        public_der = signer.public_key().public_bytes(serialization.Encoding.DER,
+                                                     serialization.PublicFormat.SubjectPublicKeyInfo)
+    else:
+        key = str(args.key.resolve(strict=True))
+        public_der = subprocess.check_output([openssl, "pkey", "-in", key, "-pubout", "-outform", "DER"], timeout=120)
     if len(public_der) != 44 or public_der[:12].hex() != "302a300506032b6570032100":
         raise ValueError("expected an Ed25519 private key")
     rows = [inspect_bundle(path, args.version, flavor, args.test, public_der[12:].hex())
-            for path, flavor in zip((args.nvidia, args.amd), FLAVORS, strict=True)]
+            for path, flavor in zip((args.nvidia, args.amd), FLAVORS, strict=True) if path is not None]
     notes = args.notes.read_text(encoding="utf-8-sig").strip() if args.notes else ""
     if len(notes) > 480:
         raise ValueError("in-app release summary must be at most 480 characters")
@@ -237,8 +249,8 @@ def sign(args):
     with tempfile.TemporaryDirectory(prefix="sign-", dir=args.output) as scratch:
         message = Path(scratch) / "payload.json"
         message.write_bytes(payload)
-        signature = subprocess.check_output([openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key,
-                                             "-in", str(message)], timeout=120)
+        signature = signer.sign(payload) if signer else subprocess.check_output(
+            [openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", str(message)], timeout=120)
     if len(signature) != 64:
         raise ValueError("invalid Ed25519 signature length")
     envelope = dict(payload=base64.b64encode(payload).decode("ascii"),
@@ -263,7 +275,7 @@ def main():
         command.add_argument("--output", type=Path, required=True)
         command.add_argument("--test", action="store_true", help="only allow isolated loopback test builds")
         for option in paths:
-            command.add_argument("--" + option, type=Path, required=True)
+            command.add_argument("--" + option, type=Path, required=option != "amd")
     modes.choices["sign"].add_argument("--notes", type=Path)
     args = parser.parse_args()
     args.action(args)

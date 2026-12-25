@@ -97,7 +97,7 @@ void UpdateChecker::finish() {
         const QUrl url(obj.value(QStringLiteral("html_url")).toString());
         const bool validUrl = url.scheme() == QStringLiteral("https") && url.host() == QStringLiteral("github.com")
             && url.userInfo().isEmpty() && url.port(-1) == -1 && !url.hasQuery() && !url.hasFragment()
-            && url.path() == QStringLiteral("/Likely7/Veyra-NRVideo/releases/tag/") + tag;
+            && url.path() == QStringLiteral("/IhorKaren/veyra-desktop-ui/releases/tag/") + tag;
         if (error.error != QJsonParseError::NoError || !document.isObject()
             || !obj.value(QStringLiteral("draft")).isBool() || obj.value(QStringLiteral("draft")).toBool()
             || !obj.value(QStringLiteral("prerelease")).isBool() || obj.value(QStringLiteral("prerelease")).toBool()
@@ -120,7 +120,10 @@ void UpdateChecker::finish() {
         return;
     }
     if (!failure_.isEmpty()) {
-        if (manual_) emit notice(tr("检查更新失败，请检查网络后重试"), true);
+        if (manual_ && status == 404)
+            emit notice(tr("No published stable Studio release found on GitHub."), false);
+        else if (manual_)
+            emit notice(tr("检查更新失败，请检查网络后重试"), true);
         result = failure_;
     }
     body_.clear();

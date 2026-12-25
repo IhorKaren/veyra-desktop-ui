@@ -14,6 +14,7 @@ namespace veyra::ui {
 class PortableUpdate final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool available READ available NOTIFY changed)
+    Q_PROPERTY(bool managed READ managed CONSTANT)
     Q_PROPERTY(bool downloading READ downloading NOTIFY changed)
     Q_PROPERTY(bool installing READ installing NOTIFY changed)
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
@@ -27,6 +28,7 @@ class PortableUpdate final : public QObject {
 public:
     explicit PortableUpdate(const QString& version, QObject* parent = nullptr);
     ~PortableUpdate() override;
+    bool managed() const { return !updates_.empty(); }
 
     bool available() const { return package_.has_value() && !downloading() && !installing_ && !ready_; }
     bool downloading() const { return download_ != nullptr; }
@@ -47,6 +49,7 @@ public:
     bool beginRestart(const QStringList& launcherArguments);
 
 signals:
+    void manifestVerified();
     void changed();
     void installationReady();
     void restartRequested();

@@ -1581,7 +1581,23 @@ Window {
     }
     Connections {
         target: veyra.updates
-        function onUpdateAvailable(version) { updateBanner.show(version) }
+        function onUpdateAvailable(version) {
+            if (!Theme.studio || !veyra.updates.portable.managed) updateBanner.show(version)
+            else if (veyra.updates.portable.ready) updateBanner.show(version)
+        }
+    }
+    Connections {
+        target: veyra.updates.portable
+        ignoreUnknownSignals: true
+        function onManifestVerified() {
+            if (!Theme.studio) return
+            const update = veyra.updates.portable
+            updateBanner.show(update.targetVersion)
+            if (veyra.preferences.studioAutoPrepare !== false && update.available) update.start()
+        }
+        function onInstallationReady() {
+            if (Theme.studio) updateBanner.show(veyra.updates.portable.targetVersion)
+        }
     }
     // pages.css .canvas-toast: top 12px, padding 7px 12px, from translate -8px and
     // opacity 0; .on: opacity .2s, translate .45s --spring; hidden after 2600 ms.

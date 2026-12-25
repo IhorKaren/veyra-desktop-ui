@@ -1521,7 +1521,8 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
             if (!updater->errorText().isEmpty() && !closing) {
                 closing = true;
                 QTimer::singleShot(1000, window, &QWindow::close);
-            } else if (updater->available() && !attempted && !closing) {
+            } else if (updater->available() && !attempted && !closing &&
+                       !QCoreApplication::arguments().contains(QStringLiteral("--studio-ui"))) {
                 attempted = true;
                 updater->start();
             }

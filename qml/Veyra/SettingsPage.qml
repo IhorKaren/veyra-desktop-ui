@@ -2377,6 +2377,17 @@ VPage {
                         }
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Studio updates"; glyph: "refresh" }
+                        VRow {
+                            visible: Theme.studio && !!root.portableUpdate.managed
+                            label: "Download updates automatically"
+                            hint: "Signed stable releases from IhorKaren/veyra-desktop-ui. You decide when to restart."
+                            VSwitch {
+                                objectName: "studio-auto-prepare"
+                                checked: veyra.preferences.studioAutoPrepare !== false
+                                onToggled: checked => veyra.setPreference("studioAutoPrepare", checked)
+                            }
+                        }
                         VRow {
                             label: qsTr("下载线路")
                             hint: qsTr("镜像失败时自动改用 GitHub 直连。")

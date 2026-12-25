@@ -354,7 +354,13 @@ void PortableUpdate::finishManifest() {
     }
     manifest_ = package_ ? response_ : QByteArray{};
     qInfo().noquote() << "[portable-update-manifest]" << (package_ ? "verified" : "unavailable");
+    if (!package_) {
+        errorText_ = tr("No verified Studio update for this GPU. Your installation is unchanged.");
+        emit notice(errorText_, true);
+    }
     emit changed();
+    // Once per verified release, never on progress, cancellation or download failure.
+    if (available()) emit manifestVerified();
 }
 
 void PortableUpdate::discardDownload() {
