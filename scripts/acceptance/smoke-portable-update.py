@@ -26,8 +26,19 @@ def run(args):
     default_data = root / "runtime_local/user-data-2.0.0"
     data = root / "runtime_local/test profile" if deferred else default_data
     data.mkdir(parents=True)
+    fixtures = {}
+    if args.profile:
+        for name in ("capture-preferences.v1", "presets.v1.output-controls"):
+            fixtures[name] = (args.profile / name).read_bytes()
+            (data / name).write_bytes(fixtures[name])
+    gpu_marker = root / "runtime" / "fixture.txt"
+    gpu_marker.parent.mkdir()
+    gpu_marker.write_bytes(b"external")
     preferences = data / "qml-preferences.v1.json"
-    preferences.write_text(json.dumps({"introMusic": False, "uiScale": 125, "updateDownloadRoute": args.route}),
+    settings = {"introMusic": False, "uiScale": 125, "updateDownloadRoute": args.route}
+    if args.scenario == "notify-only":
+        settings["studioAutoPrepare"] = False
+    preferences.write_text(json.dumps(settings),
                            encoding="utf-8")
     luts = root / "runtime_local/luts"
     luts.mkdir()
@@ -43,7 +54,7 @@ def run(args):
     received = []
     transfers = []
     mirror_prefix = f"/mirror/{args.route}"
-    release_path = f"/Likely7/Veyra-NRVideo/releases/download/v{version}"
+    release_path = f"/IhorKaren/veyra-desktop-ui/releases/download/v{version}"
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -63,7 +74,7 @@ def run(args):
                 return
             path = self.path.removeprefix(mirror_prefix) if mirrored else self.path
             if path.endswith("/releases/latest"):
-                page = f"https://github.com/Likely7/Veyra-NRVideo/releases/tag/v{version}"
+                page = f"https://github.com/IhorKaren/veyra-desktop-ui/releases/tag/v{version}"
                 self.bytes_response(json.dumps(dict(tag_name=f"v{version}", html_url=page,
                                                     draft=False, prerelease=False)).encode())
             elif path == release_path + "/" + args.manifest.name:
@@ -119,17 +130,22 @@ def run(args):
             return False
 
     def start(arguments, timeout):
-        subprocess.run([str(launcher), *arguments], env=env, cwd=root, check=True, timeout=timeout)
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = subprocess.SW_HIDE
+        subprocess.run([str(launcher), *arguments], env=env, cwd=root, check=True, timeout=timeout,
+                       startupinfo=startup)
 
     succeeded = args.scenario in {"success", "deferred"}
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            command = ["--page", "set", "--tab", "about", "--dialog", "update"]
+            # Let Studio's actual background check and auto-prepare run without a manual click.
+            command = ["--page", "set", "--tab", "about"]
             if deferred:
                 command += ["--data-dir", str(data)]
-            if args.scenario == "bad-signature":
+            if args.scenario in {"bad-signature", "notify-only"}:
                 command += ["--exit-after", "10000"]
             start(command, 210)
             finished = time.monotonic()
@@ -156,6 +172,10 @@ def run(args):
     saved_preferences = json.loads(preferences.read_text(encoding="utf-8"))
     assert saved_preferences["uiScale"] == 125 and saved_preferences["updateDownloadRoute"] == args.route
     history = log_text()
+    assert "/repos/IhorKaren/veyra-desktop-ui/releases/latest" in received or args.route != "github", received
+    assert gpu_marker.read_bytes() == b"external"
+    for name, expected in fixtures.items():
+        assert (data / name).read_bytes() == expected, name
     if succeeded:
         result = "installed" if "[portable-update-result] installed" in history else "no-restart"
         assert result == "installed" and (active[0] == version or active[0].startswith(version + "-")) and active[1] == before, (active, result)
@@ -170,6 +190,10 @@ def run(args):
             start(["--page", "set", "--exit-after", "1700"], 30)
             assert state_file.read_text(encoding="ascii").splitlines()[0] == before
             assert "[portable-update-result] rolled-back" in log_text()
+    elif args.scenario == "notify-only":
+        result = "verified-without-download"
+        assert "[portable-update-manifest] verified" in history
+        assert active[0] == before and not any(p.endswith(download) for p in received), (active, received)
     elif args.scenario == "bad-signature":
         result = "signature-rejected"
         assert active[0] == before and not any(p.endswith(download) for p in received), (active, received)
@@ -183,10 +207,10 @@ def run(args):
         assert active[0] == before and "startup-check-failed" in history, history
         assert not prepared.exists()
     if args.route != "github":
-        api = "/repos/Likely7/Veyra-NRVideo/releases/latest"
+        api = "/repos/IhorKaren/veyra-desktop-ui/releases/latest"
         assert (mirror_prefix + api in received) == (args.route == "gh-proxy"), received
         assert mirror_prefix + release_path + "/" + args.manifest.name in received, received
-        if args.scenario != "bad-signature":
+        if args.scenario not in {"bad-signature", "notify-only"}:
             assert mirror_prefix + release_path + download in received, received
         if args.mirror_unavailable:
             assert api in received and release_path + "/" + args.manifest.name in received, received
@@ -210,7 +234,8 @@ if __name__ == "__main__":
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--scenario", choices=("success", "deferred", "bad-signature", "bad-archive", "probe-failure"), default="success")
+    parser.add_argument("--profile", type=Path, help="copy only offline capture and preset fixtures")
+    parser.add_argument("--scenario", choices=("success", "deferred", "notify-only", "bad-signature", "bad-archive", "probe-failure"), default="success")
     parser.add_argument("--route", choices=("github", "gh-proxy", "ghfast"), default="github")
     parser.add_argument("--mirror-unavailable", action="store_true")
     parser.add_argument("--mirror-corrupt-archive", action="store_true")

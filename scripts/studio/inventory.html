@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veyra · Studio migration inventory</title>
+<style>
+:root{color-scheme:dark;--ink:#edf1f4;--muted:#aebac3;--accent:#74dcc3;--line:#343b41;--surface:#1c2024;--light:#242a2e}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#15181b;font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1510px;margin:auto;padding:30px clamp(18px,4vw,60px)}
+h1{font-size:clamp(23px,3vw,35px);font-weight:600;letter-spacing:-.03em;margin:10px 0 3px}
+header{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px}
+header svg{width:24px}
+header span{color:var(--muted);font-weight:400}
+header a{margin-left:auto;font:12px Consolas,monospace}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+p{margin:6px 0 17px;color:var(--muted);max-width:93ch}
+.layout{display:grid;grid-template-columns:192px minmax(0,1fr);gap:28px;align-items:start;margin-top:24px}
+nav{display:grid;gap:3px;align-content:start;position:sticky;top:14px}
+nav b{color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-size:10px;margin:12px 10px 4px}
+nav button{padding:7px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;font:inherit;cursor:pointer;color:var(--muted);border:none;background:none;border-radius:4px}
+nav button:hover{color:var(--ink);background:var(--light)}
+nav [aria-pressed=true]{background:#253b38;color:var(--accent);font-weight:600}
+nav small{font-variant-numeric:tabular-nums;font-weight:400}
+.filters{display:flex;gap:10px;align-items:center;position:sticky;top:0;padding:8px 0;background:#15181b;z-index:2}
+input,select,.pager button{font:inherit;border:1px solid #42484e;color:inherit;background:var(--surface);padding:7px 11px;border-radius:5px;min-width:0}
+input{flex:1}select{width:min(40%,250px)}
+h2{font-size:18px;margin:14px 0 4px;font-weight:600}
+#note{font-size:13px;margin-top:3px}
+.grid{border:1px solid var(--line);border-radius:6px;background:var(--surface);overflow:hidden}
+article,.thead{display:grid;grid-template-columns:1.15fr 1fr .72fr;gap:20px;overflow-wrap:anywhere;padding:14px 17px}
+article+article{border-top:1px solid var(--line)}
+article:hover{background:#22272b}
+.thead{background:var(--light);color:var(--muted);font-size:12px;font-weight:600}
+article strong{display:block;font-weight:500}
+article small{display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px}
+article a{font:12px Consolas,monospace}
+article details{margin-top:6px;font-size:12px;color:var(--muted)}
+article summary{cursor:pointer}article details a{display:block;margin-top:5px}
+.details,.target{font-size:13px;color:#cbd3d9}
+.target{color:var(--muted);margin:0 0 6px}
+.pager{display:flex;align-items:center;justify-content:end;gap:8px;margin-top:14px;color:var(--muted)}
+.pager button{cursor:pointer;font-size:12px}
+button:disabled{opacity:.4;cursor:default}
+output{margin-right:auto;font-size:13px}
+@media(max-width:890px){.layout{grid-template-columns:1fr;gap:10px}nav{display:flex;overflow:auto;position:static}nav button{flex:none}nav b{display:none}article{grid-template-columns:1fr 1fr}article div:last-child{grid-column:1/-1}.thead{display:none}}
+@media(max-width:560px){article{grid-template-columns:1fr;gap:8px}.filters{flex-wrap:wrap}input,select{width:100%;flex:auto}header span{display:none}}
+</style>
+<main>
+<header><svg viewBox="0 0 24 22" aria-hidden="true"><path fill="currentColor" d="M0 2h5.3L12 14.2 18.7 2H24L13.9 20H10Z"/><path fill="var(--accent)" d="M7.9 2H16l-4.1 7.6Z"/></svg> Veyra <span> / Studio migration</span><a id="base" href="https://github.com/Likely7/Veyra-NRVideo/tree/@REV@"></a></header>
+<h1>Feature inventory</h1>
+<p>Start with the workflows, then inspect individual settings, bindings and source declarations. Counts describe entries in each index. They do not measure implementation progress.</p>
+<div class="layout"><nav aria-label="Index"></nav>
+<section>
+<div class="filters"><input type="search" aria-label="Search inventory" placeholder="Search names, keys and file paths…" id="search"><select id="area" aria-label="Filter area"></select></div>
+<h2 id="title"></h2><p id="note"></p>
+<div class="grid"><div class="thead"><span>Original</span><span id="middle">What to verify</span><span>Destination / source</span></div><div id="rows"></div></div>
+<div class="pager"><output aria-live="polite"></output><button id="prev">Previous</button><button id="next">Next</button></div>
+</section></div></main>
+<script type="application/json" id="data">@DATA@</script>
+<script>
+const $=s=>document.querySelector(s),data=JSON.parse($('#data').textContent);
+const notes={
+Flows:'Each row groups related operations, their Studio destination and an acceptance check. S1–S6 refer to the migration plan. A row can span several components.',
+Settings:'All 15 sections and their localized rows from SettingsPage. Includes choices, conditional options, help and status text. Find navigation and separate dialogs such as CaptureSourceDialog in UI text.',
+Shortcuts:'Default mappings from shortcutDefaults(). Keep saved custom bindings and check collisions before adding Studio commands.',
+'Key bindings':'Reserved sequences and literal QML shortcuts. A sequence may have several owners in different contexts.',
+Preferences:'Preference keys found in the C++ ranges, flags and validators or in literal QML references. Component-specific state is also exposed through bridge properties.',
+Engine:'Declared effect types and frame generation backends. Availability still depends on the build, GPU, source and active chain.',
+Files:'All QML and JavaScript source files in the original qml tree. Each file has an assigned migration area.',
+'UI text':'Localized QML source lines outside SettingsPage. Several choices on one line are grouped. Includes errors and hints. This is a search index, not a count of controls.',
+Properties:'Qt property declarations, including read-only telemetry. Direct references on the player bridge are listed where found.',
+Methods:'Qt invokable declarations. Visibility, defaults and runtime availability must be checked in the source. Callers are shown for direct references on the player bridge.',
+Selectors:'QML object name literals and prefixes. Use these to trace automated checks and native window hit regions.',
+CLI:'Player command-line switches found in the QML application entry point. Includes internal, worker and diagnostic options.',
+All:'Search across every index. Choose an individual index to narrow the results.'};
+const rev='@REV@';
+$('#base').textContent=rev.slice(0,9)+' ↗';
+let mode='Flows',page=0;
+const size=50;
+function el(tag,text,parent,cls=''){const x=document.createElement(tag);x.textContent=text;x.className=cls;parent.append(x);return x}
+function change(key){
+ mode=key;page=0;
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.key===mode);
+ $('#title').textContent=mode==='Flows'?'Workflow map':mode;
+ $('#middle').textContent=mode==='Flows'?'What to verify':'Details';
+ $('#note').textContent=notes[mode];
+ const area=$('#area');
+ area.replaceChildren(new Option('All areas',''));
+ const names=new Set(data.filter(r=>key==='All'||r[0]===key).map(r=>r[1]));
+ for(const v of [...names].sort())area.add(new Option(v,v));
+ draw();
+}
+for(const key of Object.keys(notes)){
+ if(key==='Flows'||key==='Files')el('b',key==='Flows'?'Product':'Source index',$('nav'));
+ const b=el('button',key,$('nav'));b.dataset.key=key;
+ el('small',String(key==='All'?data.length:data.filter(r=>r[0]===key).length),b);
+ b.onclick=()=>{change(key);window.scrollTo(0,0)};
+}
+function draw(){
+ const words=$('#search').value.trim().toLowerCase().split(/\s+/);
+ const area=$('#area').value;
+ const list=data.filter(r=>(mode==='All'||r[0]===mode)&&(!area||r[1]===area)&&words.every(w=>r.join(' ').toLowerCase().includes(w)));
+ const rows=$('#rows');rows.replaceChildren();
+ for(const [kind,group,item,details,file,line,target,more] of list.slice(page*size,page*size+size)){
+  const article=el('article','',rows),col=el('div','',article);
+  el('small',mode==='All'?kind+' / '+group:group,col);el('strong',item,col);
+  el('div',details,article,'details');
+  const ref=el('div','',article);if(target)el('div',target,ref,'target');
+  function source(parent,path,n){
+   const a=el('a',path.split('/').pop()+(n?' · L'+n:'')+' ↗',parent);
+   a.href='https://github.com/Likely7/Veyra-NRVideo/blob/'+rev+'/'+path+(n?'#L'+n:'');
+   a.target='_blank';a.rel='noopener noreferrer';
+  }
+  source(ref,file,kind==='Flows'||kind==='Files'?0:line);
+  if(more?.length){
+   const extra=el('details','',ref);el('summary','Also in '+more.length+' more',extra);
+   more.forEach(path=>source(extra,path,0));
+  }
+ }
+ if(!list.length)el('article','No matches. Try All or clear the filters.',rows);
+ $('output').textContent=(list.length?page*size+1:0)+'–'+Math.min((page+1)*size,list.length)+' of '+list.length;
+ $('#prev').disabled=!page;$('#next').disabled=(page+1)*size>=list.length;
+}
+$('#search').oninput=$('#area').onchange=()=>{page=0;draw()};
+for(const id of ['prev','next'])$('#'+id).onclick=()=>{page+=id==='prev'?-1:1;draw();$('.filters').scrollIntoView()};
+change(mode);
+</script>
+</html>

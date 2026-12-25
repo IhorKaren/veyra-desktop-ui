@@ -1,8 +1,14 @@
 # Veyra Desktop UI
 
 This unofficial fork of [Likely7/Veyra-NRVideo](https://github.com/Likely7/Veyra-NRVideo)
-is for a Windows-style desktop interface. The first milestone is a persistent title
-bar with standard window controls. The original UI is still in place.
+adds a Windows desktop workspace to Veyra 2.2.7. Studio includes standard window
+controls, movable panels, inline parameter editing and preset comparison.
+Run the portable Studio launcher or pass `--studio-ui` to the rebuilt player.
+Launching the player directly without that flag opens the original interface.
+
+See the [Studio overview](docs/studio/MIGRATION.md) and
+[Studio updates](docs/studio/UPDATES.md). The upstream download links below
+are for the original application.
 
 **[Upstream release checks](https://github.com/IhorKaren/veyra-desktop-ui/actions/workflows/upstream-releases.yml)** · **[Update notices](https://github.com/IhorKaren/veyra-desktop-ui/issues?q=is%3Aissue+author%3Aapp%2Fgithub-actions)** · [How it works](.github/upstream/README.md)
 

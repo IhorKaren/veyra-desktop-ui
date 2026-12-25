@@ -47,6 +47,49 @@ namespace veyra::ui {
 struct EnhancementHotkeyBridgeTest {
     static auto& state(QmlPlayerBridge& b) { return *b.impl_; }
 
+    static void studioPresetRestart(engine::EngineController& controller, const QString& folder) {
+        const std::filesystem::path dir(folder.toStdWString());
+        const auto reference = [](const QmlPlayerBridge& b) {
+            return b.studioState().value("reference").toMap();
+        };
+        {
+            QmlPlayerBridge b(controller, dir);
+            b.setVsrStrength(67);
+            check(b.savePresetAs("First", engine::kPresetAllContent, false) &&
+                  b.savePresetAs("Second", engine::kPresetAllContent, false) &&
+                  b.applyPresetIndex(1), "select the second of two identical Studio presets");
+            check(reference(b).value("name") == "Second", "selected preset has a reference");
+            b.clearStudioComparison(true);
+            check(reference(b).value("name") == "Second", "opening a source keeps the active selection");
+        }
+        {
+            QmlPlayerBridge b(controller, dir);
+            check(b.currentPresetName() == "Second" && reference(b).value("name") == "Second",
+                  "prefer the selected duplicate after reopening");
+            b.setVsrStrength(42);
+        }
+        {
+            QmlPlayerBridge b(controller, dir);
+            check(reference(b).value("name") == "Second", "selection survives a restart");
+            check(b.vsrStrength() == 42 && reference(b).value("vsrStrength").toInt() == 67,
+                  "preserve the live edit separately from the reset value");
+            check(b.renamePreset(1, "Renamed"), "rename the active preset");
+        }
+        {
+            QmlPlayerBridge b(controller, dir);
+            check(reference(b).value("name") == "Renamed", "renamed selection survives a restart");
+            check(b.deletePreset(1), "delete the active preset");
+        }
+        {
+            QmlPlayerBridge b(controller, dir);
+            check(reference(b).isEmpty(), "do not resurrect a deleted preset");
+            check(b.setDefaultPreset(0), "set explicit startup preset");
+        }
+        QmlPlayerBridge b(controller, dir);
+        check(reference(b).value("name") == "First" && b.vsrStrength() == 67,
+              "explicit startup preset takes priority");
+    }
+
     static void vfgPresetRestart(engine::EngineController& controller, const QString& folder) {
         // Keep FG off so this exercises preference precedence even without the GPU pack.
         const std::filesystem::path dir(folder.toStdWString());
@@ -577,10 +620,11 @@ int shell(QmlPlayerBridge& bridge) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) return 2;
+    const bool studio = argc == 3 && QString::fromLocal8Bit(argv[2]) == "--studio-ui";
+    if (argc != 2 && !studio) return 2;
     char disableUpdate[] = "--portable-update-probe";
-    char* appArgs[] = {argv[0], argv[1], disableUpdate, nullptr};
-    int appArgCount = 3;
+    char* appArgs[] = {argv[0], argv[1], disableUpdate, studio ? argv[2] : nullptr, nullptr};
+    int appArgCount = studio ? 4 : 3;
     QApplication app(appArgCount, appArgs);
     qInstallMessageHandler(messages);
     const auto root = QString::fromLocal8Bit(argv[1]);
@@ -590,6 +634,11 @@ int main(int argc, char** argv) {
     const std::filesystem::path dataDir(profile.toStdWString());
     auto engine = std::make_unique<veyra::engine::EngineController>();
     using T = veyra::ui::EnhancementHotkeyBridgeTest;
+    if (studio) {
+        T::studioPresetRestart(*engine, profile);
+        std::printf("Studio preset restart assertions=%d failures=%d\n", assertions, failures);
+        return failures ? 1 : 0;
+    }
     {
         QmlPlayerBridge bridge(*engine, dataDir);
         T::defaults(bridge);
