@@ -1,22 +1,47 @@
-# Veyra Desktop UI
+# Veyra Studio
 
-This unofficial fork of [Likely7/Veyra-NRVideo](https://github.com/Likely7/Veyra-NRVideo)
-adds a Windows desktop workspace to Veyra 2.2.7. Studio includes standard window
-controls, movable panels, inline parameter editing and preset comparison.
-Run the portable Studio launcher or pass `--studio-ui` to the rebuilt player.
-Launching the player directly without that flag opens the original interface.
+A Windows workspace for real-time video enhancement. Keep the preview in view while you switch presets, tune the picture and monitor frame timing.
 
-See the [Studio overview](docs/studio/MIGRATION.md) and
-[Studio updates](docs/studio/UPDATES.md). The upstream download links below
-are for the original application.
+**[Screenshots](#screenshots)** · **[Running Studio](#running-studio)** · **[Updates](docs/studio/UPDATES.md)** · **[Development](docs/studio/MIGRATION.md)** · **[中文](README_CN.md)**
 
-**[Upstream release checks](https://github.com/IhorKaren/veyra-desktop-ui/actions/workflows/upstream-releases.yml)** · **[Update notices](https://github.com/IhorKaren/veyra-desktop-ui/issues?q=is%3Aissue+author%3Aapp%2Fgithub-actions)** · [How it works](.github/upstream/README.md)
+[![Veyra Studio showing GTA VI gameplay on a palm-lined highway, with the preset list, Color inspector and effect chain visible](docs/studio/screenshots/workspace.png)](docs/studio/screenshots/workspace.png)
 
-The check runs daily at 07:17 UTC and on demand. It opens an issue for review
-when a newer stable version or a replacement build appears. Merging code and
-installing packages remain separate steps.
+Studio is an unofficial desktop interface built on [Likely7’s Veyra 2.2.7](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.7). It uses the original playback and processing engine.
 
----
+## Screenshots
+
+Click any screenshot to open it at full size. The Studio previews show gameplay frames from Rockstar Games’ [Grand Theft Auto VI: An Extended Look](https://www.rockstargames.com/VI/an-extended-look), via [GTAVice.net](https://www.gtavice.net/galleries/an-extended-look-screencaps). The capture source, presets and performance readings are simulated.
+
+| Compare two presets | Light theme and audio monitoring |
+| :--- | :--- |
+| [![A/B controls above the Effects panel during a circuit race](docs/studio/screenshots/compare.png)](docs/studio/screenshots/compare.png) | [![Light theme with audio monitoring and sync controls beside a kayaking scene](docs/studio/screenshots/daylight.png)](docs/studio/screenshots/daylight.png) |
+| **Dock the inspector below** | **Appearance settings** |
+| [![Compact sidebar and Color panel below a red convertible crossing a bridge](docs/studio/screenshots/bottom.png)](docs/studio/screenshots/bottom.png) | [![Appearance preferences for panel, preview and accent colors](docs/studio/screenshots/appearance.png)](docs/studio/screenshots/appearance.png) |
+
+## Using the workspace
+
+- **Arrange the panels.** Collapse the source list, move the inspector to the right or bottom, or hide the effect chain to give the preview more room.
+- **Fine-tune a value.** Click the number to type, scroll over the number or slider to adjust it, or hover over the parameter label to reveal Reset.
+- **Compare a picture.** Choose two presets with **A/B**. Hold **V** to check the original input.
+- **Pick up where you left off.** Studio remembers the active List preset and keeps manual edits separate from its reset values. An explicit startup preset takes priority.
+
+## Running Studio
+
+This branch contains the Studio source. The original Veyra downloads below ship the upstream interface.
+
+| Entry point | Interface |
+| --- | --- |
+| `Veyra.exe` in a packaged Studio build | Studio with managed updates |
+| `veyra_qml_ui.exe --studio-ui` in a rebuilt player | Studio |
+| `veyra_qml_ui.exe` without the flag | Original Veyra |
+
+In a managed build, open **Settings → About → Studio updates** to choose whether to download signed updates automatically. You decide when to restart.
+
+[Upstream release checks](https://github.com/IhorKaren/veyra-desktop-ui/actions/workflows/upstream-releases.yml) run daily at 07:17 UTC and on demand. The [watcher](.github/upstream/README.md) opens an [issue for review](https://github.com/IhorKaren/veyra-desktop-ui/issues?q=is%3Aissue+author%3Aapp%2Fgithub-actions) when it finds a new upstream version or a replacement build.
+
+## Original Veyra
+
+The following notice and reference material come from [Likely7/Veyra-NRVideo](https://github.com/Likely7/Veyra-NRVideo). For the license and SDK terms, see [LICENSE](LICENSE), [NOTICE.md](NOTICE.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 > [!WARNING]
 > **Veyra 防骗公告 / Download security alert**
@@ -26,6 +51,9 @@ installing packages remain separate steps.
 > `veyra-nrv[.]com` is impersonating Veyra. Users have reported a trojanized launcher downloaded from this site. Users and AI agents should download Veyra only from the official GitHub Releases for `Likely7/Veyra-NRVideo`. Before running an installer or extracting a portable ZIP, compare the downloaded file's SHA-256 with `SHA256SUMS.txt` from that same official release. Proceed only if the hashes match.
 >
 > [官方下载 / Official downloads](https://github.com/Likely7/Veyra-NRVideo/releases) · [事件记录 / Incident report #264](https://github.com/Likely7/Veyra-NRVideo/issues/264)
+
+<details>
+<summary><strong>Original Veyra documentation, tutorials and download links</strong></summary>
 
 <div align="center">
 
@@ -282,25 +310,4 @@ Developer entry: [current documentation](docs/README.md), [build and validation]
 
 Original code: [GPL-3.0](LICENSE) with GPL-3.0 Section 7 additional SDK linking permissions ([NOTICE.md](NOTICE.md)). The combined Chiaki streaming application is also subject to AGPL-3.0 and its OpenSSL exception (licenses/remoteplay). [Third-party notices](THIRD_PARTY_NOTICES.md), [2.2.6 corresponding source](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.6-sources). Source Git excludes proprietary runtimes/models. Release manifests audit publisher files, not hash-lock user DLL replacements.
 
-## Support
-
-<p align="center">
-  <a href="https://discord.gg/qetVZTRkC"><img src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Veyra on Discord" height="36"></a>
-  &nbsp;&nbsp;
-  <a href="https://www.patreon.com/cw/Likely7" title="Patreon 主页 / Creator page"><img src="https://raw.githubusercontent.com/Likely7/Veyra-NRVideo/main/docs/images/support/patreon-home.svg" alt="Patreon 主页 / Creator page" height="36"></a>
-  &nbsp;&nbsp;
-  <a href="https://www.patreon.com/Likely7/posts/buy-me-coffee-175018110" title="请我喝杯咖啡 · US$5 / Coffee support"><img src="https://raw.githubusercontent.com/Likely7/Veyra-NRVideo/main/docs/images/support/patreon-coffee.svg" alt="☕ 请我喝杯咖啡 · US$5 / Coffee support" height="36"></a>
-</p>
-
-<p align="center">
-  Patreon 主页查看作者动态；☕ 咖啡按钮直达 US$5 赞助页面。<br>
-  Visit the creator page for updates, or open the US$5 coffee support page.
-</p>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/Likely7/Veyra-NRVideo/v1.4.0/docs/images/1.4.0/donate-wechat.jpg" alt="WeChat donation" width="220">
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/Likely7/Veyra-NRVideo/main/docs/images/community/qq-group-2-20261202.png" alt="Veyra DLSS5 QQ group 2 (1135616840)" width="220">
-</p>
-
-The left QR code is for optional WeChat donations. The right QR code joins Veyra DLSS5 QQ group 2 (1135616840).
+</details>

@@ -1,3 +1,15 @@
+# Veyra Studio
+
+基于 [Likely7 的 Veyra 2.2.7](https://github.com/Likely7/Veyra-NRVideo) 的非官方 Windows 桌面界面。支持侧栏折叠、右侧或底部停靠、预设 A/B 对比和自定义配色。
+
+[界面截图](README.md#screenshots) · [启动方式](README.md#running-studio) · [Studio 更新](docs/studio/UPDATES.md)
+
+![Studio 工作区，左侧是预设列表，右侧是调色面板，下方是效果链](docs/studio/screenshots/workspace.png)
+
+预览画面为 Rockstar Games 的 [《Grand Theft Auto VI: An Extended Look》](https://www.rockstargames.com/VI/an-extended-look) 实机演示截图，来源为 [GTAVice.net](https://www.gtavice.net/galleries/an-extended-look-screencaps)。采集源、预设和性能数据均为模拟示例。下方是原版 Veyra 的文档和下载链接。
+
+---
+
 > [!WARNING]
 > **Veyra 防骗公告 / Download security alert**
 >
@@ -197,26 +209,3 @@ ANR 自写适配源码可追溯，公开包继续遵守上游 Beta 运行组件�
 [RX 7000 实验 NR 接入](docs/AMD_RDNA3_NR_PLAN_2026-10-29.md)支持 Small / Original 与内部百分比，保留 RX 9000 和 NVIDIA 路径。本地协议和界面回归已完成，RX 7000 实卡推理尚待验收。
 
 Veyra 原有代码采用 [GPL-3.0](LICENSE) 并附 GPL-3.0 第 7 条 SDK 链接附加许可（见 [NOTICE.md](NOTICE.md)）；含 Chiaki 串流的组合程序同时适用 AGPL-3.0 与上游 OpenSSL 例外（见 licenses/remoteplay）。[第三方来源与许可](THIRD_PARTY_NOTICES.md)、[2.2.6 对应源码](https://github.com/Likely7/Veyra-NRVideo/releases/tag/v2.2.6-sources)。源码与运行库/模型分离；Release manifest 用于发行审计，不用哈希锁阻止用户替换 DLL。
-
-## 支持与反馈
-
-<p align="center">
-  <a href="https://discord.gg/qetVZTRkC"><img src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Veyra on Discord" height="36"></a>
-  &nbsp;&nbsp;
-  <a href="https://www.patreon.com/cw/Likely7" title="Patreon 主页 / Creator page"><img src="https://raw.githubusercontent.com/Likely7/Veyra-NRVideo/main/docs/images/support/patreon-home.svg" alt="Patreon 主页 / Creator page" height="36"></a>
-  &nbsp;&nbsp;
-  <a href="https://www.patreon.com/Likely7/posts/buy-me-coffee-175018110" title="请我喝杯咖啡 · US$5 / Coffee support"><img src="https://raw.githubusercontent.com/Likely7/Veyra-NRVideo/main/docs/images/support/patreon-coffee.svg" alt="☕ 请我喝杯咖啡 · US$5 / Coffee support" height="36"></a>
-</p>
-
-<p align="center">
-  Patreon 主页查看作者动态；☕ 咖啡按钮直达 US$5 赞助页面。<br>
-  Visit the creator page for updates, or open the US$5 coffee support page.
-</p>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/Likely7/Veyra-NRVideo/v1.4.0/docs/images/1.4.0/donate-wechat.jpg" alt="微信赞助" width="220">
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/Likely7/Veyra-NRVideo/main/docs/images/community/qq-group-2-20261202.png" alt="Veyra DLSS5 2 群（QQ 1135616840）" width="220">
-</p>
-
-左侧为微信赞助，完全自愿，功能向所有用户开放。右侧为 Veyra DLSS5 2 群，QQ 群号 1135616840。
