@@ -5,12 +5,14 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import QtQuick.Effects
 
-ColumnLayout {
+StudioEditorGrid {
     id: displayCol
+    objectName: "studio-display-grid"
     readonly property bool hdrMeterObserved: visible && hdrCurveAccordion.open && hdrReadAccordion.open && veyra.hdrCurve
     Layout.fillWidth: true
-    spacing: 6
     VGroup {
+        Layout.alignment: Qt.AlignTop
+        StudioSectionTitle { label: "Playback & sync"; glyph: "monitor" }
         ProPresentationRows { }
         VRow {
             label: qsTr("原画 / 增强对比")
@@ -42,6 +44,10 @@ ColumnLayout {
                 onToggled: checked => veyra.setPreference("holdCompare", checked)
             }
         }
+    }
+    VGroup {
+        Layout.alignment: Qt.AlignTop
+        StudioSectionTitle { label: "Framing"; glyph: "max" }
         VRow {
             label: qsTr("画面比例")
             hint: veyra.aspectMode === 1 ? qsTr("原始 = 一个输出像素对一个屏幕像素") : veyra.aspectMode === 2 ? qsTr("填满窗口，超出部分裁掉") : ""
@@ -117,6 +123,8 @@ ColumnLayout {
             value: Math.round((veyra.viewZoom || 1) * 100) + "%"
             VSlider {
                 objectName: "display-view-zoom"
+                inputScale: 100
+                inputDecimals: 0
                 implicitWidth: 120
                 valueFromModel: true
                 resettable: true
@@ -126,14 +134,37 @@ ColumnLayout {
                 onMoved: value => veyra.viewZoom = value
             }
         }
+        Repeater {
+            model: Theme.studio ? 2 : 0
+            delegate: VRow {
+                required property int index
+                visible: Math.abs((veyra.viewZoom || 1.0) - 1.0) > 0.005
+                label: index === 0 ? "Horizontal pan" : "Vertical pan"
+                value: Math.round(axis.value * 100) + "%"
+                VSlider {
+                    id: axis
+                    objectName: index === 0 ? "display-view-panx" : "display-view-pany"
+                    valueFromModel: true
+                    resettable: true
+                    defaultValue: 0.5
+                    from: 0; to: 1; stepSize: 0.01
+                    inputScale: 100; inputDecimals: 0
+                    value: (index === 0 ? veyra.viewPanX : veyra.viewPanY) ?? 0.5
+                    onMoved: value => {
+                        if (index === 0) veyra.viewPanX = value
+                        else veyra.viewPanY = value
+                    }
+                }
+            }
+        }
         VRow {
-            visible: Math.abs((veyra.viewZoom || 1.0) - 1.0) > 0.005
+            visible: !Theme.studio && Math.abs((veyra.viewZoom || 1.0) - 1.0) > 0.005
             label: qsTr("水平 / 垂直偏移")
             value: Math.round((veyra.viewPanX ?? 0.5) * 100) + "% / " + Math.round((veyra.viewPanY ?? 0.5) * 100) + "%"
             RowLayout {
                 spacing: 6
                 VSlider {
-                    objectName: "display-view-panx"
+                    objectName: Theme.studio ? "" : "display-view-panx"
                     implicitWidth: 62
                     valueFromModel: true; resettable: true; defaultValue: 0.5
                     from: 0.0; to: 1.0; stepSize: 0.01
@@ -141,7 +172,7 @@ ColumnLayout {
                     onMoved: value => veyra.viewPanX = value
                 }
                 VSlider {
-                    objectName: "display-view-pany"
+                    objectName: Theme.studio ? "" : "display-view-pany"
                     implicitWidth: 62
                     valueFromModel: true; resettable: true; defaultValue: 0.5
                     from: 0.0; to: 1.0; stepSize: 0.01
@@ -150,6 +181,10 @@ ColumnLayout {
                 }
             }
         }
+    }
+    VGroup {
+        Layout.alignment: Qt.AlignTop
+        StudioSectionTitle { label: "HDR & output"; glyph: "sun" }
         VRow {
             label: qsTr("强制 SDR 预览")
             hint: qsTr("HDR 片源也按 SDR 显示；与采集卡的“转为 SDR 显示”是同一设置")
@@ -573,6 +608,7 @@ ColumnLayout {
                             resettable: true; defaultValue: 100
                             from: 0; to: 200
                             value: veyra.hdrCurveStrength
+                            presetValue: reference.curveStrength
                             onMoved: value => veyra.hdrCurveStrength = Math.round(value)
                         }
                     }
@@ -592,6 +628,8 @@ ColumnLayout {
                             resettable: true; defaultValue: 0
                             from: 0; to: 10
                             value: veyra.hdrDials.shadowLift
+                            presetValue: reference.dials?.shadowLift
+                            wheelStep: 1
                             onMoved: value => veyra.setHdrDial("shadowLift", Math.round(value))
                         }
                     }
@@ -607,6 +645,8 @@ ColumnLayout {
                             resettable: true; defaultValue: 3
                             from: 0; to: 10
                             value: veyra.hdrDials.brightness
+                            presetValue: reference.dials?.brightness
+                            wheelStep: 1
                             onMoved: value => veyra.setHdrDial("brightness", Math.round(value))
                         }
                     }
@@ -622,6 +662,8 @@ ColumnLayout {
                             resettable: true; defaultValue: 0
                             from: 0; to: 3
                             value: veyra.hdrDials.highlight
+                            presetValue: reference.dials?.highlight
+                            wheelStep: 1
                             onMoved: value => veyra.setHdrDial("highlight", Math.round(value))
                         }
                     }
@@ -709,6 +751,8 @@ ColumnLayout {
                                                                 resettable: true; defaultValue: modelData.def
                                                                 from: modelData.from; to: modelData.to
                                                                 value: veyra.hdrCurveParams[modelData.key] ?? modelData.def
+                                                                presetValue: reference.curve?.[modelData.key]
+                                                                wheelStep: 1
                                                                 onMoved: value => veyra.setHdrCurveParameter(modelData.key, Math.round(value))
                                                             }
                                                         }
@@ -918,6 +962,8 @@ ColumnLayout {
                 }
                 }
     VGroup {
+        Layout.alignment: Qt.AlignTop
+        StudioSectionTitle { label: "Presentation timing"; glyph: "clock" }
         VRow {
             label: qsTr("提交帧率")
             value: veyra.submitFpsKnown ? veyra.submitFps.toFixed(2) : qsTr("未测量")

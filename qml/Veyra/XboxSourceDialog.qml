@@ -86,7 +86,7 @@ DialogLayer {
         Layout.fillWidth: true
         Layout.topMargin: 8
         implicitHeight: codeCol.implicitHeight + 28
-        radius: 11
+        radius: Theme.studio ? Theme.rCard : 11
         color: Theme.accentSoft
         border.width: 1
         border.color: Theme.accent
@@ -109,7 +109,7 @@ DialogLayer {
                 text: xbDialog.st.code || ""
                 color: Theme.t1
                 font.family: Theme.fontMono
-                font.pixelSize: 30
+                font.pixelSize: Theme.studio ? 24 : 30
                 font.letterSpacing: 4
             }
             VButton { Layout.alignment: Qt.AlignHCenter; text: qsTr("在浏览器打开登录页"); ghost: true; onClicked: xbDialog.xb.openSignInPage() }
@@ -126,8 +126,8 @@ DialogLayer {
             objectName: "xbox-console-" + modelData.id
             Layout.fillWidth: true
             Layout.topMargin: 6
-            implicitHeight: 54
-            radius: 11
+            implicitHeight: Theme.studio ? 46 : 54
+            radius: Theme.studio ? Theme.rCard : 11
             color: picked ? Theme.accentSoft : (consoleHover.hovered ? Theme.card3 : Theme.card2)
             border.width: 1
             border.color: picked ? Theme.accent : Theme.stroke
@@ -145,7 +145,7 @@ DialogLayer {
                 anchors.fill: parent
                 anchors.leftMargin: 14
                 anchors.rightMargin: 12
-                spacing: 12
+                spacing: Theme.studio ? 6 : 12
                 VDot { off: consoleRow.modelData.power === qsTr("关机"); warn: consoleRow.modelData.power === qsTr("正在更新"); Layout.alignment: Qt.AlignVCenter }
                 ColumnLayout {
                     Layout.fillWidth: true

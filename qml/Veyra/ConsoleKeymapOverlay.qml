@@ -159,7 +159,7 @@ Item {
         width: Math.max(1, Math.min(parent.width - 24, calibrating ? aimLabel.implicitWidth + 24
             : hintMetrics.advanceWidth(overlay.hintText) + 18 + 18 * overlay.hintParts.reduce((sum, part) => sum + part.keys.length, 0)))
         height: (calibrating ? aimLabel.implicitHeight : hintFlow.implicitHeight) + 12
-        radius: 8
+        radius: Theme.studio ? Theme.rCtl : 8
         color: Theme.dialog
         border.color: Theme.stroke2
         TapHandler { enabled: !overlay.locked && !hint.calibrating; onTapped: overlay.editRequested() }
@@ -224,7 +224,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: Math.max(12, parent.width * 0.022)
         anchors.verticalCenter: parent.verticalCenter
-        radius: 12
+        radius: Theme.studio ? Theme.rCard : 12
         color: Qt.rgba(Theme.dialog.r, Theme.dialog.g, Theme.dialog.b, 0.96)
         border.color: Theme.stroke2
 

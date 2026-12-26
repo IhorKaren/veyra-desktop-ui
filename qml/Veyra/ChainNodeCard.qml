@@ -17,7 +17,7 @@ Rectangle {
 
     readonly property bool locked: node.mustBeLast === true
 
-    implicitHeight: 62
+    implicitHeight: Theme.studio ? 48 : 62
     radius: Theme.rCard
     color: selected ? Theme.card3 : Theme.card2
     border.width: 1
@@ -34,15 +34,16 @@ Rectangle {
         // Enable switch. A disabled stage stays in the chain: disabling is not
         // the same as removing, and the user asked to keep the chain editable.
         Rectangle {
-            width: 34; height: 20; radius: 10
+            width: Theme.switchWidth; height: Theme.switchHeight; radius: height / 2
             Layout.alignment: Qt.AlignVCenter
             color: card.node.enabled ? Theme.accent : Theme.card3
             Behavior on color { ColorAnimation { duration: Theme.d(Theme.durFast) } }
             Rectangle {
-                width: 14; height: 14; radius: 7
+                width: Theme.switchKnob; height: width; radius: width / 2
                 color: card.node.enabled ? Theme.accentInk : Theme.t3
                 anchors.verticalCenter: parent.verticalCenter
-                x: card.node.enabled ? parent.width - width - 3 : 3
+                readonly property real inset: (parent.height - height) / 2
+                x: card.node.enabled ? parent.width - width - inset : inset
                 Behavior on x { NumberAnimation { duration: Theme.d(Theme.durNormal); easing.bezierCurve: Theme.spring } }
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }

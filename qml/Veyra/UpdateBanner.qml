@@ -5,15 +5,15 @@ Rectangle {
     id: banner
     // The native video host subtracts visible videoCover items from its region.
     objectName: "videoCover"
-    property real coverRadius: 10
+    property real coverRadius: radius
     property string version: ""
     property bool shown: false
     signal openRequested()
-    width: 500
-    height: Math.max(54, message.implicitHeight + 24)
-    radius: 10
-    color: "#17251E"
-    border.color: "#426C51"
+    width: Theme.studio && parent ? Math.min(440, parent.width - 20) : 500
+    height: Theme.studio ? Math.max(36, message.implicitHeight + 14) : Math.max(54, message.implicitHeight + 24)
+    radius: Theme.studio ? Theme.rCard : 10
+    color: Theme.studio ? Theme.popover : "#17251E"
+    border.color: Theme.studio ? Theme.accent : "#426C51"
     visible: shown
     function show(value) { version = value; shown = true; dismissTimer.restart() }
     function dismiss() { shown = false; dismissTimer.stop() }
@@ -31,8 +31,10 @@ Rectangle {
         anchors.right: closeButton.left
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        text: qsTr("发现新版本 %1，点击查看更新").arg(banner.version)
-        color: "#D5F3DE"
+        text: Theme.studio && typeof veyra !== "undefined" && veyra.updates.portable.ready
+              ? "Studio " + banner.version + " is ready. Click for restart options."
+              : qsTr("发现新版本 %1，点击查看更新").arg(banner.version)
+        color: Theme.studio ? Theme.t1 : "#D5F3DE"
         font.family: Theme.fontUi
         font.pixelSize: Theme.fsBody
         wrapMode: Text.WordWrap

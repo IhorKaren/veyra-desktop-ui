@@ -14,6 +14,7 @@ import QtQuick.Effects
 Popup {
     id: pop
     property string title: ""
+    property int pickDelay: 130
     property var items: []
     property Item anchorItem: null
     property string placement: "up"
@@ -21,7 +22,8 @@ Popup {
     // Optional local-window bottom boundary for upward menus. The fullscreen
     // cinema bar uses this to keep a popover clear of the 92px playback pill.
     property real aboveLimit: -1
-    readonly property real menuAvailableWidth: Math.max(1, (parent ? parent.width : 640) - 16)
+    readonly property Item viewport: Overlay.overlay
+    readonly property real menuAvailableWidth: Math.max(1, (viewport ? viewport.width : 640) - 16)
     readonly property real measuredWidth: {
         let widest = titleMetrics.advanceWidth(title) + 44
         for (const o of items) {
@@ -91,7 +93,7 @@ Popup {
     onHeightChanged: if (visible && anchorItem) positionAtAnchor()
     onWidthChanged: if (visible && anchorItem) positionAtAnchor()
     Connections {
-        target: pop.parent
+        target: pop.viewport
         function onWidthChanged() { if (pop.visible) Qt.callLater(pop.positionAtAnchor) }
         function onHeightChanged() { if (pop.visible) Qt.callLater(pop.positionAtAnchor) }
     }
@@ -141,7 +143,7 @@ Popup {
     // Takes focus so Esc closes it (CloseOnEscape needs the popup focused).
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    implicitHeight: Math.min(420, Math.max(1, (parent ? parent.height : 640) - 16), col.implicitHeight + 12)
+    implicitHeight: Math.min(420, Math.max(1, (viewport ? viewport.height : 640) - 16), col.implicitHeight + 12)
     background: null
 
     enter: Transition {
@@ -203,7 +205,7 @@ Popup {
                     id: shadowSrc
                     anchors.fill: parent
                     anchors.margins: 12
-                    radius: 14
+                    radius: Theme.rCard
                     color: "black"
                     visible: false
                 }
@@ -221,7 +223,7 @@ Popup {
         }
         Rectangle {
             anchors.fill: parent
-            radius: 14
+            radius: Theme.rCard
             color: Theme.popover
             border.width: 1
             border.color: Theme.stroke2
@@ -285,7 +287,7 @@ Popup {
                             // .opt: padding 8px 10px, radius 9, hover rgba(255,255,255,.06).
                             Rectangle {
                                 implicitHeight: optRow.implicitHeight + 16
-                                radius: 9
+                                radius: Theme.studio ? Theme.rCtl : 9
                                 opacity: row.modelData.disabled ? 0.4 : 1
                                 color: (optHover.hovered || pop.keyIndex === row.index) && !row.modelData.disabled ? Theme.tint(0.06) : "transparent"
                                 border.width: pop.keyIndex === row.index ? 1 : 0
@@ -356,7 +358,7 @@ Popup {
     Timer {
         id: pickTimer
         property int index: -1
-        interval: 130
+        interval: pop.pickDelay
         onTriggered: { const it = pop.items[index] || {}; if (typeof veyra !== "undefined") veyra.logUi("ui-menu", (pop.title || pop.objectName || "menu") + " pick " + index + " " + (it.act || it.id || it.label || "")); pop.close(); pop.picked(index, pop.items[index]) }
     }
 }

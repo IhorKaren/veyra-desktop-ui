@@ -78,8 +78,8 @@ DialogLayer {
             required property var modelData
             Layout.fillWidth: true
             Layout.topMargin: 6
-            implicitHeight: 54
-            radius: 11
+            implicitHeight: Theme.studio ? 46 : 54
+            radius: Theme.studio ? Theme.rCard : 11
             color: modelData.selected ? Theme.accentSoft : (hostHover.hovered ? Theme.card3 : Theme.card2)
             border.width: 1
             border.color: modelData.selected ? Theme.accent : Theme.stroke
@@ -90,7 +90,7 @@ DialogLayer {
                 anchors.fill: parent
                 anchors.leftMargin: 14
                 anchors.rightMargin: 10
-                spacing: 12
+                spacing: Theme.studio ? 6 : 12
                 VDot {
                     warn: hostRow.modelData.state === "unpaired"
                     off: hostRow.modelData.state === "offline" || hostRow.modelData.state === "checking"
@@ -158,7 +158,7 @@ DialogLayer {
         Layout.fillWidth: true
         Layout.topMargin: 8
         implicitHeight: pinCol.implicitHeight + 28
-        radius: 11
+        radius: Theme.studio ? Theme.rCard : 11
         color: Theme.accentSoft
         border.width: 1
         border.color: Theme.accent
@@ -181,7 +181,7 @@ DialogLayer {
                 text: mlDialog.st.pin || ""
                 color: Theme.t1
                 font.family: Theme.fontMono
-                font.pixelSize: 34
+                font.pixelSize: Theme.studio ? 24 : 34
                 font.letterSpacing: 10
             }
         }
@@ -209,7 +209,7 @@ DialogLayer {
                 objectName: "moonlight-app-" + modelData.id
                 width: 168
                 height: 64
-                radius: 11
+                radius: Theme.studio ? Theme.rCard : 11
                 color: picked ? Theme.accentSoft : (appHover.hovered ? Theme.card3 : Theme.card2)
                 border.width: 1
                 border.color: picked ? Theme.accent : Theme.stroke
@@ -271,7 +271,7 @@ DialogLayer {
             label: qsTr("码率")
             hint: qsTr("默认 150 Mbps；有线千兆可以拉到 300–500，无线卡顿时调低。主机画面简单时实际码率会低于这里的上限")
             RowLayout {
-                spacing: 10
+                spacing: Theme.studio ? 6 : 10
                 VSlider {
                     id: bitrateSlider
                     objectName: "moonlight-bitrate"
@@ -279,6 +279,7 @@ DialogLayer {
                     from: 5; to: 500
                     live: false
                     value: mlDialog.cfg.bitrate || 150
+                    wheelStep: 5
                     onMoved: v => mlDialog.ml.set("bitrate", Math.max(5, Math.round(v / 5) * 5))
                 }
                 VSliderValue {

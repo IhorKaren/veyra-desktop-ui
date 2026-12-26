@@ -248,14 +248,14 @@ Window {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 12
+                    anchors.margins: Theme.studio ? 9 : 16
+                    spacing: Theme.studio ? 6 : 12
                     enabled: !panel.locked && panel.opened
 
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
-                        VIcon { name: "gamepad"; size: 19; color: Theme.accent }
+                        VIcon { name: "gamepad"; size: Theme.studio ? 15 : 19; color: Theme.accent }
                         Text {
                             Layout.fillWidth: true
                             text: qsTr("手柄控制")
@@ -355,7 +355,7 @@ Window {
                             // The board height depends on this width. Show the scrollbar
                             // without changing the width or crossing the overflow threshold again.
                             width: Math.max(0, body.width - 10)
-                            spacing: 12
+                            spacing: Theme.studio ? 6 : 12
                             ControllerConnectionPage {
                                 id: connection
                                 Layout.fillWidth: true

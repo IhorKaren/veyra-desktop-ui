@@ -426,7 +426,8 @@ Window {
                     property string subtitle: ""
                     default property alias body: scardBody.data
                     Layout.fillWidth: true
-                    implicitHeight: scardCol.implicitHeight + 24
+                    readonly property int inset: Theme.studio ? Theme.editorInset : 12
+                    implicitHeight: scardCol.implicitHeight + inset * 2
                     radius: Theme.rCard
                     color: Theme.card
                     border.width: 1
@@ -436,8 +437,8 @@ Window {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        anchors.margins: 12
-                        spacing: 8
+                        anchors.margins: scard.inset
+                        spacing: Theme.studio ? 4 : 8
                         RowLayout {
                             visible: scard.title.length > 0
                             Layout.fillWidth: true
@@ -468,7 +469,7 @@ Window {
                         ColumnLayout {
                             id: scardBody
                             Layout.fillWidth: true
-                            spacing: 6
+                            spacing: Theme.studio ? 2 : 6
                         }
                     }
                 }
@@ -488,6 +489,13 @@ Window {
                     value: (sRowSlider.dragging ? sRowSlider.dragValue : amount).toFixed(decimals)
                     VSlider {
                         id: sRowSlider
+                        objectName: "nr-studio-" + (sRow.spec.key || "value")
+                        presetValue: {
+                            const layer = reference.nr?.find(p => p.index === frame.nrLayer?.index)
+                            const key = sRow.spec.key
+                            if (!layer || !key) return undefined
+                            return key.startsWith("fine.") ? layer.fineTune?.[key.slice(5)] : layer[key]
+                        }
                         valueFromModel: true
                         live: sRow.live
                         liveInterval: sRow.liveInterval
@@ -864,13 +872,14 @@ Window {
 
                                         Rectangle {
                                             Layout.fillWidth: true
-                                            implicitHeight: 416
+                                            implicitHeight: Theme.studio ? Math.max(416, padContents.implicitHeight + 24) : 416
                                             radius: Theme.rCard
                                             color: Theme.card
                                             border.width: 1
                                             border.color: Theme.stroke
 
                                             ColumnLayout {
+                                                id: padContents
                                                 anchors.fill: parent
                                                 anchors.margins: 12
                                                 spacing: 10
@@ -879,14 +888,18 @@ Window {
                                                     Layout.fillWidth: true
                                                     spacing: 8
                                                     Text {
+                                                        Layout.fillWidth: Theme.studio
+                                                        elide: Text.ElideRight
                                                         text: qsTr("多平面 2D 质感触控板")
                                                         color: Theme.t1
                                                         font.family: Theme.fontUi
                                                         font.pixelSize: Theme.fsBody
                                                         font.weight: Font.DemiBold
                                                     }
-                                                    Item { Layout.fillWidth: true }
+                                                    Item { visible: !Theme.studio; Layout.fillWidth: true }
                                                     Text {
+                                                        id: wheelHint
+                                                        visible: !Theme.studio
                                                         text: qsTr("滚轮：%1 %2")
                                                               .arg(frame.activePad.zLabel)
                                                               .arg(frame.readLayerVal(frame.activePad.zKey, frame.activePad.zDef).toFixed(2))
@@ -905,8 +918,25 @@ Window {
                                                     }
                                                 }
 
-                                                // Plane switcher pills
+                                                Text {
+                                                    visible: Theme.studio
+                                                    Layout.fillWidth: true
+                                                    text: wheelHint.text
+                                                    color: Theme.accent
+                                                    font: wheelHint.font
+                                                    wrapMode: Text.Wrap
+                                                }
+                                                VSelect {
+                                                    objectName: "nr-pad-plane-select"
+                                                    visible: !planes.visible
+                                                    Layout.fillWidth: true
+                                                    options: planes.options
+                                                    value: frame.activePad.label
+                                                    onPicked: id => planes.picked(id)
+                                                }
                                                 VSeg {
+                                                    id: planes
+                                                    visible: !Theme.studio || padContents.width >= implicitWidth
                                                     objectName: "nr-pad-planes"
                                                     Layout.fillWidth: true
                                                     options: frame.padPlanes.map(p => ({ id: p.id, label: p.label }))
@@ -917,6 +947,7 @@ Window {
                                                 // Interactive XY Pad Surface
                                                 Item {
                                                     id: padBox
+                                                    implicitHeight: Theme.studio ? 260 : 0
                                                     Layout.fillWidth: true
                                                     Layout.fillHeight: true
                                                     readonly property var p: frame.activePad
@@ -1067,10 +1098,11 @@ Window {
                                                 }
 
                                                 // 4 Quick Hand-Feel Anchors (bordered pill chips so affordance is unmistakable)
-                                                RowLayout {
+                                                Flow {
                                                     Layout.fillWidth: true
+                                                    Layout.minimumWidth: 0
                                                     spacing: 6
-                                                    Text { text: qsTr("快捷手感"); color: Theme.t3; font.family: Theme.fontUi; font.pixelSize: 11 }
+                                                    Text { height: 26; verticalAlignment: Text.AlignVCenter; text: qsTr("快捷手感"); color: Theme.t3; font.family: Theme.fontUi; font.pixelSize: 11 }
                                                     Repeater {
                                                         model: [
                                                             { id: "balanced", label: qsTr("原厂均衡") },
@@ -1086,7 +1118,6 @@ Window {
                                                             onClicked: frame.applyPadAnchor(modelData.id)
                                                         }
                                                     }
-                                                    Item { Layout.fillWidth: true }
                                                 }
                                             }
                                         }

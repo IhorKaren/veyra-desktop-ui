@@ -6,6 +6,7 @@ Rectangle {
     id: sel
     property string value: ""
     property string displayValue: value
+    readonly property bool menuVisible: menu.visible
     readonly property bool compactLabel: displayValue !== value
     readonly property var selectedOption: options.find(o => o.label === value) || ({})
     readonly property color valueColor: selectedOption.danger === true ? Theme.err
@@ -16,16 +17,20 @@ Rectangle {
     signal picked(string id)
 
     implicitWidth: 150
-    implicitHeight: compactLabel ? 30 : Math.max(30, valueLabel.implicitHeight + 8)
-    radius: 9
+    implicitHeight: Theme.studio ? Theme.fieldHeight : compactLabel ? 30 : Math.max(30, valueLabel.implicitHeight + 8)
+    radius: Theme.studio ? Theme.rCtl : 9
     // A disabled select reads as such (callers may still set their own opacity).
     opacity: enabled ? 1 : 0.4
-    color: hover.hovered ? Theme.tint(0.09) : Theme.tint(0.05)
+    color: hover.hovered ? Theme.tint(0.09) : Theme.studio ? Theme.controlFill : Theme.tint(0.05)
     border.width: 1
     border.color: Theme.stroke
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     function openMenu() { menu.openAt(sel, "down") }
-    TapHandler { gesturePolicy: TapHandler.WithinBounds; longPressThreshold: 0; onTapped: sel.openMenu() }
+    TapHandler {
+        gesturePolicy: TapHandler.WithinBounds
+        longPressThreshold: 0
+        onTapped: menu.visible ? menu.close() : sel.openMenu()
+    }
 
     // Keyboard and screen readers: Tab reaches it, Space/Enter/Down open the
     // menu (arrows and Enter pick there), Narrator reads row label and value.
@@ -43,8 +48,8 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 10
+        anchors.leftMargin: Theme.studio ? 7 : 12
+        anchors.rightMargin: Theme.studio ? 5 : 10
         Text {
             id: valueLabel
             Layout.fillWidth: true
@@ -54,10 +59,10 @@ Rectangle {
             font.family: Theme.fontUi
             font.pixelSize: Theme.fsBody
             font.weight: Font.Medium
-            wrapMode: sel.compactLabel ? Text.NoWrap : Text.Wrap
-            elide: sel.compactLabel ? Text.ElideRight : Text.ElideNone
+            wrapMode: Theme.studio || sel.compactLabel ? Text.NoWrap : Text.Wrap
+            elide: Theme.studio || sel.compactLabel ? Text.ElideRight : Text.ElideNone
         }
-        VIcon { name: "down"; size: 14; color: Theme.t3 }
+        VIcon { name: "down"; size: Theme.studio ? 12 : 14; color: Theme.t3 }
     }
 
     ToolTip.visible: hover.hovered && (sel.compactLabel || valueLabel.truncated)
@@ -66,6 +71,9 @@ Rectangle {
 
     VMenu {
         id: menu
+        // Let the tap close the menu. Closing on press here would reopen it on release.
+        parent: sel
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         // Default to the enclosing VRow's label, as the design's sel(label, ...) does.
         title: sel.title.length > 0 ? sel.title : K.rowLabel(sel)
         items: sel.options.map(o => ({ label: o.label, checked: o.label === sel.value, disabled: o.disabled === true, danger: o.danger === true, gold: o.gold === true, note: o.note || "" }))

@@ -10,7 +10,7 @@ ColumnLayout {
     readonly property var regions: maskState.regions || []
     readonly property string drawShape: maskState.drawShape || ""
     Layout.fillWidth: true
-    spacing: 8
+    spacing: Theme.studio ? 4 : 8
     Text {
         Layout.fillWidth: true
         text: editor.drawShape.length>0
@@ -94,6 +94,7 @@ ColumnLayout {
             implicitWidth: 110
             valueFromModel: true
             from: 0; to: 64
+            stepSize: Theme.studio ? 1 : 0
             value: editor.maskState.feather || 0
             onMoved: value=>editor.bridge.setMaskFeather(editor.hud,Math.round(value))
         }

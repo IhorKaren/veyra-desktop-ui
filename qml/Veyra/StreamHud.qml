@@ -21,7 +21,7 @@ Rectangle {
     readonly property bool shown: (consoleOn || pcOn) && player.moonlightStatsVisible
     // Cut out of the native video window like the dialogs, so it is readable over the picture.
     readonly property bool videoCover: true
-    property real coverRadius: 10
+    property real coverRadius: Theme.studio ? Theme.rCard : 10
 
     function ms(v) { return v > 0 ? v.toFixed(1) + " ms" : "—" }
     function num(v) { return v > 0 ? v.toFixed(1) : "—" }
@@ -38,8 +38,8 @@ Rectangle {
     }
     width: col.implicitWidth + 28
     height: col.implicitHeight + 24
-    radius: 10
-    color: Qt.rgba(0.04, 0.04, 0.05, 0.86)
+    radius: coverRadius
+    color: Theme.studio ? Theme.popover : Qt.rgba(0.04, 0.04, 0.05, 0.86)
     border.width: 1
     border.color: Theme.stroke2
     ColumnLayout {

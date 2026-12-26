@@ -40,7 +40,10 @@ Window {
     readonly property int controllerInset: controllerPanel.rightInset
     readonly property int videoAreaWidth: Math.max(0, width - controllerInset)
     onControllerInsetChanged: Qt.callLater(videoHost.syncRect)
-    readonly property real topChromeInset: (!root.fullscreen && (dock.pinned || perfPill.visible)) ? 48 : 0
+    // Cinema follows the source aspect ratio. Do not take a strip out of its native picture.
+    readonly property bool studioChrome: Theme.studio && !cinema && !fullscreen && !fullTarget
+    readonly property real topChromeInset: studioChrome ? studioBar.height + (perfPill.visible ? 48 : 0)
+                                          : (!root.fullscreen && (dock.pinned || perfPill.visible)) ? 48 : 0
     onTopChromeInsetChanged: Qt.callLater(videoHost.syncRect)
     // The node page splitter: height of its video card (picture + 40px bar).
     property real nodeVideoHeight: 330
@@ -77,8 +80,18 @@ Window {
         veyra.logUi("ui-window", "maximized=" + (visibility === Window.Maximized))
     }
     Binding { target: Theme; property: "reduced"; value: veyra.reducedMotion || root.test.reducedMotion === true }
-    Binding { target: Theme; property: "accentName"; value: veyra.preferences.accent || "orange" }
-    Binding { target: Theme; property: "paletteName"; value: veyra.preferences.palette || "classic" }
+    Binding {
+        target: Theme; property: "accentName"
+        value: Theme.studio ? (veyra.preferences.studioAccent || "mint") : (veyra.preferences.accent || "orange")
+    }
+    Binding { target: Theme; property: "studioPrefs"; value: Theme.studio ? veyra.preferences : ({}) }
+    Binding {
+        target: Theme; property: "paletteName"
+        value: {
+            const name = (Theme.studio && veyra.preferences.studioPalette) || veyra.preferences.palette || "classic"
+            return name === "system" ? (Qt.styleHints.colorScheme === Qt.Light ? "light" : "classic") : name
+        }
+    }
     Binding { target: Theme; property: "backdropLevel"; value: veyra.preferences.backdrop !== undefined ? veyra.preferences.backdrop : 1 }
 
     // Cinema geometry: the main window ends at the picture. The independent pill
@@ -93,7 +106,7 @@ Window {
     // The floating playback bar now sits inside the picture's bottom edge in 极简 mode,
     // matching fullscreen with zero overhang below the window.
     readonly property rect screenArea: veyra.screenAvailableAt(root.x + root.width / 2, root.y + 20)
-    readonly property real maxPictureHeight: Math.max(200, root.screenArea.height - 16)
+    readonly property real maxPictureHeight: Math.max(200, root.screenArea.height)
     readonly property real pictureHeight: Math.min(Math.round(width / filmAspect), maxPictureHeight)
     // The width a tall film took away, given back when a wider film fits again.
     property real widthBeforeNarrow: 0
@@ -118,7 +131,7 @@ Window {
     function keepPillOnScreen() {
         const a = root.screenArea
         const bottom = a.y + a.height
-        if (y + pictureHeight + 8 > bottom) y = Math.max(a.y, bottom - pictureHeight - 8)
+        if (y + pictureHeight > bottom) y = Math.max(a.y, bottom - pictureHeight)
     }
     // .vy.cine transition: height .7s var(--spring-soft)
     Behavior on height {
@@ -455,10 +468,13 @@ Window {
         // passes the pointer through: a hidden page control must not take a click
         // meant for the picture.
         visible: !root.fullscreen || root.page === "home" || root.page === "set" || root.quickPanelShown
+        enabled: !dialogs.anyModalOpen || root.onboardingActive
         // Each page is shown while current or while sinking out; the sinking one
         // takes no input (.page.leave { pointer-events: none }).
         HomePage {
             id: homePage
+            y: root.studioChrome ? root.topChromeInset : 0
+            height: Math.max(0, pages.height - y)
             pageId: "home"
             home: pages
             onRequestPage: p => root.goPage(p)
@@ -522,6 +538,7 @@ Window {
                 if (root.page === "node" && !root.fullscreen) Qt.callLater(videoHost.syncRect)
             }
             sourceComponent: NodePage {
+                onRequestDiagnostics: perfDialog.open()
                 pageId: "node"
                 topChromeInset: root.topChromeInset
                 dragStripHeight: 14 + root.topChromeInset
@@ -640,9 +657,47 @@ Window {
         onClosed: if (root.page === "home" && dialogs.dialog === "") homePage.onboardingEntry.forceActiveFocus()
     }
 
-    // The dock floats above every page and retracts on its own.
+    Loader {
+        id: studioBar
+        active: Theme.studio
+        visible: root.studioChrome
+        width: root.videoAreaWidth
+        height: 34
+        z: 40
+        sourceComponent: StudioTitleBar {
+            player: veyra
+            currentPage: root.page === "node" ? "pro" : root.page
+            maximized: root.maximized
+            controllerAvailable: root.controllerEntryAvailable
+            controllerOpen: controllerPanel.opened
+            originalControls: root.proPage ? root.proPage.originalControls : false
+            proController: root.proPage
+            onRequestWorkspace: command => {
+                if (!root.proPage) return
+                if (command === "restore") root.proPage.restoreWorkspace()
+                else root.proPage.originalControls = !root.proPage.originalControls
+            }
+            onRequestPage: page => root.goPage(page)
+            onRequestDialog: key => dialogs.open(key)
+            onRequestController: root.toggleControllerPanel()
+            onRequestDiagnostics: perfDialog.open()
+            onRequestGuide: dialogs.openCaptureGuide()
+            onRequestSection: key => {
+                root.settingsSection = key
+                if (root.settingsPage) root.settingsPage.section = key
+                root.goPage("set")
+            }
+            onRequestMove: root.startSystemMove()
+            onRequestMinimize: root.showMinimized()
+            onRequestMaximize: root.toggleMaximized()
+            onRequestClose: root.close()
+        }
+    }
+    // Cinema and fullscreen keep the original auto-retracting dock.
     TopDock {
         id: dock
+        visible: !root.studioChrome
+        enabled: visible && !dialogs.anyModalOpen && !root.onboardingActive
         width: root.videoAreaWidth
         controllerPanelAvailable: root.controllerEntryAvailable
         controllerPanelOpen: controllerPanel.opened
@@ -761,7 +816,9 @@ Window {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 16
-        width: Math.min(330, Math.max(180, parent.width - 424))
+        // Clear of a docked controller panel (its own window over the right edge).
+        anchors.rightMargin: 16 + root.controllerInset
+        width: Math.min(330, Math.max(180, root.videoAreaWidth - 424))
         maximumHeight: Math.max(120, root.height - (root.page === "node" ? Math.min(root.height * 0.6, 460) : 90))
         visible: root.quickPanelShown && veyra.hasSource
         onCloseRequested: root.closeQuickPanel()
@@ -934,7 +991,10 @@ Window {
     }
     Connections {
         target: veyra
-        function onMediaOpenRequested() { screenCrop.editing = false }
+        function onMediaOpenRequested() {
+            screenCrop.editing = false
+            if (Theme.studio) veyra.clearStudioComparison(true)
+        }
     }
     MouseArea {
         id: maskInput
@@ -1297,13 +1357,19 @@ Window {
     // D3D12 picture and the optional subtitle / GameSub recording overlays.
     Loader {
         id: recordingIndicator
-        active: root.visible && root.fullscreen && veyra.recording
+        active: root.visible && root.fullscreen && veyra.recording && veyra.preferences.recordingTimerVisible !== false
         sourceComponent: RecordingIndicator {
             owner: root
             paused: veyra.recordingState.paused === true
             elapsed: veyra.formatTime(Math.floor(veyra.recordingState.seconds || 0)).padStart(5, "0")
             interactive: !root.fullLocked && !root.ps5InputLocked && !veyra.moonlightCaptured && dialogs.dialog === ""
+            offset: Qt.point(Number(veyra.preferences.recordingTimerOffsetX || 0),
+                             Number(veyra.preferences.recordingTimerOffsetY || 0))
             onPauseRequested: pause => veyra.setRecordingPaused(pause)
+            onOffsetCommitted: (dx, dy) => {
+                veyra.setPreference("recordingTimerOffsetX", dx)
+                veyra.setPreference("recordingTimerOffsetY", dy)
+            }
             Component.onCompleted: {
                 veyra.excludeRecordingIndicator(this)
                 show()
@@ -1494,13 +1560,19 @@ Window {
     Shortcut { objectName: "hotkey-compareToggle"; sequence: veyra.shortcuts.compareToggle || ""; autoRepeat: false; enabled: root.enhanceHotkeysAllowed; onActivated: root.runEnhanceHotkey("compareToggle") }
 
     // Toasts: a refused edit, a finished export, a failed open.
+    // Center Studio feedback over the picture, leaving the source rail and inspector free.
+    readonly property bool noticeOverVideo: studioChrome && page === "pro" && videoHost.width >= 244
+    readonly property real noticeWidth: noticeOverVideo ? videoHost.width - 20 : Math.max(1, videoAreaWidth - 32)
+    readonly property real noticeOffset: noticeOverVideo ? videoHost.x + videoHost.width / 2 - width / 2
+                                                         : studioChrome ? -controllerInset / 2 : 0
     UpdateBanner {
         id: updateBanner
         z: 35
         anchors.top: parent.top
-        anchors.topMargin: 12
+        anchors.topMargin: root.studioChrome ? root.topChromeInset + 8 : 14 + root.topChromeInset
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(500, root.width - 32)
+        anchors.horizontalCenterOffset: root.noticeOffset
+        width: root.studioChrome ? Math.min(336, root.noticeWidth) : Math.min(500, root.width - 32)
         onOpenRequested: {
             root.settingsSection = "about"
             if (root.settingsPage) root.settingsPage.section = "about"
@@ -1509,7 +1581,23 @@ Window {
     }
     Connections {
         target: veyra.updates
-        function onUpdateAvailable(version) { updateBanner.show(version) }
+        function onUpdateAvailable(version) {
+            if (!Theme.studio || !veyra.updates.portable.managed) updateBanner.show(version)
+            else if (veyra.updates.portable.ready) updateBanner.show(version)
+        }
+    }
+    Connections {
+        target: veyra.updates.portable
+        ignoreUnknownSignals: true
+        function onManifestVerified() {
+            if (!Theme.studio) return
+            const update = veyra.updates.portable
+            updateBanner.show(update.targetVersion)
+            if (veyra.preferences.studioAutoPrepare !== false && update.available) update.start()
+        }
+        function onInstallationReady() {
+            if (Theme.studio) updateBanner.show(veyra.updates.portable.targetVersion)
+        }
     }
     // pages.css .canvas-toast: top 12px, padding 7px 12px, from translate -8px and
     // opacity 0; .on: opacity .2s, translate .45s --spring; hidden after 2600 ms.
@@ -1522,15 +1610,18 @@ Window {
         property bool isWarning: false
         property bool on: false
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: root.noticeOffset
         anchors.top: parent.top
-        anchors.topMargin: 12
+        anchors.topMargin: !root.studioChrome ? 14 + root.topChromeInset :
+            backendWarningBanner.visible ? backendWarningBanner.y + backendWarningBanner.height + 6 :
+            updateBanner.visible ? updateBanner.y + updateBanner.height + 6 : root.topChromeInset + 8
         // Over the picture: cut out of the video window.
         objectName: "videoCover"
-        property real coverRadius: 9
-        width: Math.min(toastText.implicitWidth + 24 + 2, root.width - 48)
+        property real coverRadius: radius
+        width: Math.min(toastText.implicitWidth + 26, root.studioChrome ? root.noticeWidth : root.width - 48)
         height: toastText.implicitHeight + 14 + 2
-        radius: 9
-        color: toast.isError ? "#2A1414" : toast.isWarning ? "#302315" : "#132218"
+        radius: Theme.studio ? Theme.rCtl : 9
+        color: Theme.studio ? Theme.popover : toast.isError ? "#2A1414" : toast.isWarning ? "#302315" : "#132218"
         border.width: 1
         border.color: toast.isError ? Qt.rgba(1, 0.365, 0.365, 0.4)
                      : toast.isWarning ? Theme.warn : Qt.rgba(0.239, 0.863, 0.518, 0.35)
@@ -1549,13 +1640,14 @@ Window {
         Timer { id: toastTimer; interval: toast.isWarning ? 6500 : 2600; onTriggered: toast.on = false }
         Text {
             id: toastText
+            objectName: "notice-message"
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, root.width - 72)
+            width: Math.max(1, parent.width - 26)
             text: toast.message
-            color: toast.isError ? "#FFC9C9" : toast.isWarning ? "#FFE3B6" : "#BDF3D2"
+            color: Theme.studio ? Theme.t1 : toast.isError ? "#FFC9C9" : toast.isWarning ? "#FFE3B6" : "#BDF3D2"
             font.family: Theme.fontUi
             font.pixelSize: 12
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
         }
     }
@@ -1564,19 +1656,21 @@ Window {
     Rectangle {
         id: backendWarningBanner
         objectName: "videoCover"
-        property real coverRadius: 10
+        property real coverRadius: radius
         property string dismissedText: ""
         readonly property string warningText: veyra.backendWarning || ""
         onWarningTextChanged: if (warningText !== dismissedText) dismissedText = ""
         z: 32
         visible: warningText.length > 0 && warningText !== dismissedText && !root.fullscreen && dialogs.dialog === ""
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: root.noticeOffset
         anchors.top: parent.top
-        anchors.topMargin: 14 + root.topChromeInset
-        width: Math.min(640, root.videoAreaWidth - 48)
+        anchors.topMargin: root.studioChrome && updateBanner.visible
+                         ? updateBanner.y + updateBanner.height + 6 : 14 + root.topChromeInset
+        width: Math.min(640, root.studioChrome ? root.noticeWidth : root.videoAreaWidth - 48)
         height: warnRow.implicitHeight + 14
-        radius: 10
-        color: "#2D2114"
+        radius: Theme.studio ? Theme.rCard : 10
+        color: Theme.studio ? Theme.popover : "#2D2114"
         border.width: 1
         border.color: Theme.warn
         RowLayout {
@@ -1589,7 +1683,7 @@ Window {
                 objectName: "backend-warning-text"
                 Layout.fillWidth: true
                 text: backendWarningBanner.warningText
-                color: "#FFE3B6"
+                color: Theme.studio ? Theme.t1 : "#FFE3B6"
                 font.family: Theme.fontUi; font.pixelSize: 12
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3
@@ -1607,16 +1701,16 @@ Window {
     Rectangle {
         id: applyingPill
         objectName: "videoCover"
-        property real coverRadius: 9
+        property real coverRadius: radius
         z: 32
-        visible: veyra.applying === true && veyra.running === true && !root.fullscreen && dialogs.dialog === ""
+        visible: !root.studioChrome && veyra.applying === true && veyra.running === true && !root.fullscreen && dialogs.dialog === ""
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.leftMargin: 16
         anchors.topMargin: 14 + root.topChromeInset
         width: applyingRow.implicitWidth + 20
         height: applyingRow.implicitHeight + 10
-        radius: 9
+        radius: Theme.studio ? Theme.rCtl : 9
         color: Theme.dialog
         border.width: 1
         border.color: Theme.accent
@@ -1643,7 +1737,7 @@ Window {
     Rectangle {
         id: perfPill
         objectName: "videoCover"
-        property real coverRadius: 9
+        property real coverRadius: radius
         readonly property var diag: veyra.perfDiagnostics
         readonly property bool recording: diag && diag.state === "recording"
         readonly property bool finished: diag && (diag.state === "analyzing" || diag.state === "done")
@@ -1652,12 +1746,12 @@ Window {
         visible: (recording || finished) && !(diag && diag.quiet) && !overPicture
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: 10
+        anchors.topMargin: 10 + (root.studioChrome ? studioBar.height : 0)
         anchors.rightMargin: 16 + root.controllerInset
         width: perfPillRow.implicitWidth + 20
         height: perfPillRow.implicitHeight + 12
-        radius: 9
-        color: "#1C1A26"
+        radius: Theme.studio ? Theme.rCtl : 9
+        color: Theme.studio ? Theme.popover : "#1C1A26"
         border.width: 1
         border.color: recording ? Qt.rgba(1, 0.365, 0.42, 0.55) : Theme.stroke2
         function clock(seconds) {
@@ -1672,7 +1766,7 @@ Window {
                         color: perfPill.recording ? "#FF5D6C" : "#3DDC84"; visible: perfPill.recording || perfPill.diag.state === "done" }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                color: "#ECEAF2"; font.family: Theme.fontUi; font.pixelSize: 12
+                color: Theme.studio ? Theme.t1 : "#ECEAF2"; font.family: Theme.fontUi; font.pixelSize: 12
                 text: !perfPill.diag ? ""
                       : perfPill.recording ? qsTr("诊断记录中 %1 / %2 · Ctrl+Alt+M 标记").arg(perfPill.clock(perfPill.diag.elapsedSeconds)).arg(perfPill.clock(perfPill.diag.durationSeconds))
                       : perfPill.diag.state === "analyzing" ? qsTr("诊断：正在分析…")
@@ -1730,6 +1824,12 @@ Window {
         }
         function onNavigate(p) {
             onboarding.close()
+            if (p === "settings-online") {
+                root.settingsSection = "online"
+                if (root.settingsPage) root.settingsPage.section = "online"
+                root.goPage("set")
+                return
+            }
             // A dialog key opens the dialog; anything else is a page.
             if (p === "network" || p === "capture" || p === "ps5" || p === "moonlight" || p === "xbox" || p === "screen"
                 || p === "subtitle" || p === "translation" || p === "audio" || p === "save" || p === "manage") {
@@ -1862,15 +1962,22 @@ Window {
             onFinished: root.endIntro()
         }
     }
+    Component {
+        id: studioIntroComp
+        StudioIntro { onFinished: root.endIntro() }
+    }
     Loader {
         id: introLoader
         anchors.fill: parent
+        anchors.topMargin: Theme.studio ? root.topChromeInset : 0
         z: 1000
         active: false
-        sourceComponent: root.introPalette === "dusk" ? duskIntroComp
+        sourceComponent: Theme.studio ? studioIntroComp
+                       : root.introPalette === "dusk" ? duskIntroComp
                        : root.introPalette === "light" ? lightIntroComp
                        : classicIntroComp
         onLoaded: {
+            if (Theme.studio) return
             if (root.introPalette === "dusk") {
                 item.target = root.introTarget()
             } else {
@@ -1933,7 +2040,7 @@ Window {
         if (veyra.preferences.introAnimation !== false
                 && !veyra.reducedMotion && root.page === "home" && Object.keys(root.test).length === 0) {
             root.introPalette = activePalette
-            homePage.introHold = true
+            homePage.introHold = !Theme.studio
             introLoader.active = true
         }
     }

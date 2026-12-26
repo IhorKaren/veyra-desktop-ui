@@ -13,8 +13,10 @@ Rectangle {
     signal add()
     Layout.fillWidth: true
     Layout.topMargin: 4
-    implicitHeight: 36
-    radius: 10
+    implicitHeight: Theme.studio ? 26 : 36
+    radius: Theme.studio ? Theme.rCtl : 10
+    border.width: Theme.studio ? 1 : 0
+    border.color: outline
     opacity: full ? 0.45 : 1
     color: addHover.hovered && !full ? Theme.accentSoft : "transparent"
     readonly property bool softwareRendering: (typeof vySoftwareUi !== "undefined" && vySoftwareUi)
@@ -22,7 +24,7 @@ Rectangle {
     readonly property color outline: addHover.hovered && !addLayer.full ? Theme.accent : Theme.tint(0.22)
     Image {
         anchors.fill: parent
-        visible: addLayer.softwareRendering
+        visible: !Theme.studio && addLayer.softwareRendering
         // Software Shape ignores empty clips. A cached image keeps
         // this dashed path inside the inspector like the icons.
         source: {
@@ -40,7 +42,7 @@ Rectangle {
         cache: true
     }
     Shape {
-        visible: !addLayer.softwareRendering
+        visible: !Theme.studio && !addLayer.softwareRendering
         anchors.fill: parent
         ShapePath {
             strokeWidth: 1
@@ -56,10 +58,13 @@ Rectangle {
             }
         }
     }
-    Row {
+    RowLayout {
+        id: caption
+        width: Theme.studio ? Math.min(implicitWidth, Math.max(0, addLayer.width - 16)) : implicitWidth
         anchors.centerIn: parent
         spacing: 6
         Text {
+            Layout.alignment: Qt.AlignBaseline
             text: addLayer.label
             color: addHover.hovered && !addLayer.full ? Theme.accent : Theme.t2
             font.family: Theme.fontUi
@@ -67,13 +72,20 @@ Rectangle {
             font.weight: Font.Medium
         }
         Text {
-            anchors.baseline: parent.children[0].baseline
+            id: noteText
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.alignment: Qt.AlignBaseline
+            elide: Text.ElideRight
             text: addLayer.note
             color: Theme.t3
             font.family: Theme.fontUi
             font.pixelSize: 11
         }
     }
+    Accessible.name: label
+    Accessible.description: note
+    StudioHint { message: addLayer.note; hovered: addHover.hovered && noteText.truncated }
     HoverHandler { id: addHover; cursorShape: addLayer.full ? Qt.ArrowCursor : Qt.PointingHandCursor }
     TapHandler {
         enabled: !addLayer.full

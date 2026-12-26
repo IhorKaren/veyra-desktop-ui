@@ -31,6 +31,7 @@ ColumnLayout {
             stepSize: 0.01
             inputScale: 100
             value: row.strength
+            presetValue: reference.denoise?.[row.channel]
             valueFromModel: true
             resettable: true
             defaultValue: row.fallback

@@ -1,4 +1,4 @@
-// Native owned window: the D3D12 video HWND cannot cover the playlist.
+// Native window: unpinned can go behind the main window; pinned stays owned and on top.
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
@@ -27,9 +27,17 @@ Window {
     signal importM3uUrl(string address)
     signal refreshM3uSource(string sourceId)
     signal removeM3uSource(string sourceId)
-    transientParent: owner
-    flags: Qt.Tool | Qt.FramelessWindowHint | (pinned ? Qt.WindowStaysOnTopHint : 0)
+    // Only bind Win32 owner (transientParent) and Qt.Tool while pinned so an unpinned
+    // playlist can drop behind the main window and stays reachable via Alt-Tab / Taskbar (#569).
+    transientParent: pinned ? owner : null
+    flags: (pinned ? (Qt.Tool | Qt.WindowStaysOnTopHint) : Qt.Window) | Qt.FramelessWindowHint
     onPinnedChanged: if (visible) Qt.callLater(function() { if (visible) { show(); raise() } })
+    property bool restoreAfterOwnerMinimize: false
+    // Tracks whether this window was focused more recently than owner, so clicking
+    // a floating toolbar (FullscreenBar) while the playlist is in front still hides it,
+    // while clicking/pressing Ctrl+P after returning to owner raises a buried playlist (#569).
+    property bool wasFocusedOverOwner: false
+    onActiveChanged: if (active) wasFocusedOverOwner = true
     color: "transparent"
     width: Math.max(minimumWidth, Math.min(1600, savedWidth))
     height: Math.max(minimumHeight, Math.min(1400, savedHeight))
@@ -126,6 +134,7 @@ Window {
         win.importM3uUrl(trimmed)
     }
     function open() {
+        restoreAfterOwnerMinimize = false
         if (!positioned) {
             const s = owner.screen
             const right = s ? s.virtualX + s.width : owner.x + owner.width
@@ -136,7 +145,13 @@ Window {
         }
         show(); raise(); requestActivate()
     }
-    function toggle() { if (visible) hide(); else open() }
+    function toggle() {
+        if (!visible) { open(); return }
+        // When unpinned and buried behind the main window, first click/shortcut brings
+        // the playlist forward instead of silently hiding a buried window (#569).
+        if (!pinned && !active && !wasFocusedOverOwner) { raise(); requestActivate(); return }
+        hide()
+    }
     function removeSelected() {
         const row = playlist.indexOfPath(selectedPath)
         if (row >= 0) playlist.remove(row)
@@ -160,6 +175,7 @@ Window {
         hide()
     }
     onVisibleChanged: if (!visible) {
+        wasFocusedOverOwner = false
         flushPendingSizeSave()
         finishDrag(false)
         clearHistoryConfirm.close()
@@ -172,7 +188,25 @@ Window {
     }
     Connections {
         target: win.owner
-        function onClosing(event) { win.hide() }
+        function onActiveChanged() {
+            if (win.owner && win.owner.active) win.wasFocusedOverOwner = false
+        }
+        function onClosing(event) {
+            win.restoreAfterOwnerMinimize = false
+            win.hide()
+        }
+        function onVisibilityChanged() {
+            if (!win.owner) return
+            if (win.owner.visibility === Window.Minimized) {
+                if (!win.pinned && win.visible) {
+                    win.restoreAfterOwnerMinimize = true
+                    win.hide()
+                }
+            } else if (win.restoreAfterOwnerMinimize) {
+                win.restoreAfterOwnerMinimize = false
+                if (!win.visible && win.owner.visible) win.show()
+            }
+        }
     }
     Timer { id: errorTimer; interval: 6000; onTriggered: win.failure = "" }
     function matchesShortcut(event, seq) {
@@ -278,7 +312,7 @@ Window {
         color: Theme.dialog
         border.width: 1; border.color: Theme.stroke2
         ColumnLayout {
-            anchors.fill: parent; anchors.margins: 12
+            anchors.fill: parent; anchors.margins: Theme.studio ? 8 : 12
             spacing: 7
             Item {
                 Layout.fillWidth: true; implicitHeight: 32
@@ -292,10 +326,10 @@ Window {
                     VIcon { name: "list"; size: 19; color: Theme.accent }
                     Text {
                         text: qsTr("播放列表")
-                        font.family: Theme.fontUi; font.pixelSize: 16; font.weight: Font.DemiBold
+                        font.family: Theme.fontUi; font.pixelSize: Theme.studio ? Theme.fsH2 : 16; font.weight: Font.DemiBold
                         color: Theme.t1
                     }
-                    Text { text: qsTr("%1 项").arg(win.playlist.count); font.pixelSize: 11; color: Theme.t3 }
+                    Text { text: Theme.studio && win.playlist.count === 1 ? "1 item" : qsTr("%1 项").arg(win.playlist.count); font.pixelSize: 11; color: Theme.t3 }
                     Item { Layout.fillWidth: true }
                     VButton {
                         objectName: "playlist-pin"
@@ -426,7 +460,7 @@ Window {
                 ListView {
                     id: list
                     objectName: "playlist-list"
-                    anchors.fill: parent; clip: true; spacing: 4
+                    anchors.fill: parent; clip: true; spacing: Theme.studio ? 1 : 4
                     model: win.playlist
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: VScrollBar { }
@@ -449,7 +483,7 @@ Window {
                             || entryGroup.toLowerCase().indexOf(trimmedQuery) >= 0)
                         objectName: "playlist-row-" + index
                         visible: matchesQuery
-                        width: list.width - 10; height: matchesQuery ? 64 : 0; radius: 9
+                        width: list.width - 10; height: matchesQuery ? (Theme.studio ? 54 : 64) : 0; radius: Theme.studio ? Theme.rCtl : 9
                         color: win.selectedPath === entryPath ? Theme.card3 : entryCurrent ? Theme.accentSoft : rowMouse.containsMouse ? Theme.card2 : "transparent"
                         border.width: 1
                         border.color: win.dragging && win.dragPath === entryPath ? Theme.accent : "transparent"

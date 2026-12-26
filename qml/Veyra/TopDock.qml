@@ -95,15 +95,15 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: dockRoot.opened ? 8 : -56
         implicitWidth: content.implicitWidth + 20
-        height: 44
-        radius: height / 2
+        height: Theme.studio ? 38 : 44
+        radius: Theme.studio ? Theme.rCard : height / 2
         antialiasing: true
         color: Theme.dockBg
         border.width: 1
         border.color: Theme.dockBorder
         // Over the picture on the cinema page: cut out of the video window.
         objectName: "videoCover"
-        property real coverRadius: height / 2
+        property real coverRadius: radius
         // .dock { transform: translate(-50%,-120%); transition: transform .55s spring }
         Behavior on anchors.topMargin {
             NumberAnimation { duration: Theme.d(550); easing.bezierCurve: Theme.spring }
@@ -146,14 +146,14 @@ Item {
                 Behavior on scale { NumberAnimation { duration: Theme.d(400); easing.bezierCurve: Theme.spring } }
                 Rectangle {
                     anchors.fill: parent
-                    radius: height / 2
+                    radius: Theme.studio ? Theme.rCard : height / 2
                     color: logoHover.hovered ? Theme.dockHover : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.d(200) } }
                 }
                 Image {
                     anchors.centerIn: parent
                     source: Theme.logoImage
-                    sourceSize.width: 26
+                    sourceSize.width: Theme.studio ? 20 : 26
                     fillMode: Image.PreserveAspectFit
                 }
                 HoverHandler { id: logoHover; cursorShape: Qt.PointingHandCursor }
@@ -175,7 +175,7 @@ Item {
                     id: indicator
                     width: 32
                     height: 30
-                    radius: 999
+                    radius: Theme.studio ? Theme.rCtl : 999
                     color: Theme.dockInd
                     x: {
                         let idx = 0
@@ -216,12 +216,12 @@ Item {
                                 readonly property bool on: btnHover.hovered || dockRoot.forcedTip === btn.modelData.id
                                 // Below the dock it sits over the video: cut out of it.
                                 objectName: "videoCover"
-                                property real coverRadius: 7
+                                property real coverRadius: radius
                                 x: (btn.width - width) / 2
                                 y: 38
                                 width: tipText.implicitWidth + 16 + 2
                                 height: tipText.implicitHeight + 8 + 2
-                                radius: 7
+                                radius: Theme.studio ? Theme.rCtl : 7
                                 color: Theme.popover
                                 border.width: 1
                                 border.color: Theme.light ? Theme.dockBorder : Theme.stroke2
@@ -274,13 +274,13 @@ Item {
                 }
                 Rectangle {
                     objectName: "videoCover"
-                    property real coverRadius: 7
+                    property real coverRadius: radius
                     readonly property bool on: pillHover.hovered
                     x: (parent.width - width) / 2
                     y: 38
                     width: pillTipText.implicitWidth + 18
                     height: pillTipText.implicitHeight + 10
-                    radius: 7
+                    radius: Theme.studio ? Theme.rCtl : 7
                     color: Theme.popover
                     border.width: 1
                     border.color: Theme.light ? Theme.dockBorder : Theme.stroke2
@@ -337,7 +337,7 @@ Item {
                     Behavior on scale { NumberAnimation { duration: Theme.d(450); easing.bezierCurve: Theme.spring } }
                     Rectangle {
                         anchors.fill: parent
-                        radius: height / 2
+                        radius: Theme.studio ? Theme.rCard : height / 2
                         color: whover.hovered ? (wbtn.modelData.id === "close" ? Qt.rgba(0.92, 0.25, 0.25, Theme.light ? 0.16 : 0.22) : Theme.dockHover) : "transparent"
                         Behavior on color { ColorAnimation { duration: Theme.d(200) } }
                     }
@@ -352,13 +352,13 @@ Item {
                     }
                     Rectangle {
                         objectName: "videoCover"
-                        property real coverRadius: 7
+                        property real coverRadius: radius
                         readonly property bool on: whover.hovered
                         x: (wbtn.width - width) / 2
                         y: 38
                         width: wtipText.implicitWidth + 18
                         height: wtipText.implicitHeight + 10
-                        radius: 7
+                        radius: Theme.studio ? Theme.rCtl : 7
                         color: Theme.popover
                         border.width: 1
                         border.color: Theme.light ? Theme.dockBorder : Theme.stroke2

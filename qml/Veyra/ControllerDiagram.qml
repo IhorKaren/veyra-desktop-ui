@@ -111,7 +111,7 @@ Rectangle {
             Math.round((shoulder ? 103 : touchpad ? 118 : stick ? 52
                 : action === 13 || action === 15 ? 53 : action < 4 ? 50 : 44) * unit))
         height: Math.max(21, Math.round((stick ? 52 : touchpad ? 46 : stickDirection ? 39 : 44) * unit))
-        radius: action < 4 || stick ? Math.min(width, height) / 2 : touchpad ? 7 : 5
+        radius: action < 4 || stick ? Math.min(width, height) / 2 : Theme.studio ? Theme.rCtl : touchpad ? 7 : 5
         color: pressed ? Theme.ok : marked || pointer.hovered ? Theme.accentSoft : Theme.card3
         border.color: marked ? Theme.accent : Theme.stroke2
         border.width: marked ? 2 : 1

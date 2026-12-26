@@ -16,7 +16,18 @@ Item {
     // not; instantiate it only for the GPU renderer.
     Loader {
         anchors.fill: parent
-        sourceComponent: backdrop.softwareRendering ? softwareBackground : gpuBackground
+        sourceComponent: Theme.studio ? studioBackground : backdrop.softwareRendering ? softwareBackground : gpuBackground
+    }
+    Component {
+        id: studioBackground
+        Rectangle {
+            radius: backdrop.radius
+            border.color: backdrop.strokeColor
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.tint(Theme.studioSurface, Theme.tint(.022 * Theme.backdropLevel)) }
+                GradientStop { position: 1; color: Theme.studioSurface }
+            }
+        }
     }
     Component {
         id: softwareBackground

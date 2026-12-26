@@ -17,6 +17,7 @@ import QtQuick.Shapes
 VPage {
     id: root
     property real topChromeInset: 0
+    signal requestDiagnostics()
     dragStripHeight: 14 + root.topChromeInset
     property alias videoBackgroundHost: videoArea
     signal requestPage(string page)
@@ -447,7 +448,8 @@ VPage {
                 id: statsBar
                 readonly property bool tight: width < 800
                 readonly property bool compact: width < nodeSourceBtn.implicitWidth + nodePresetBtn.implicitWidth
-                    + nodeModeSwitch.implicitWidth + nodeOrbs.implicitWidth + 3 * 32 + 32 + 8 * 8 + 360
+                    + nodeModeSwitch.implicitWidth + (Theme.studio ? nodeMeters : nodeOrbs).implicitWidth
+                    + 3 * 32 + 32 + 8 * 8 + (Theme.studio ? Math.max(360, statItems.implicitWidth) : 360)
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
@@ -532,6 +534,7 @@ VPage {
                             delegate: RowLayout {
                                 required property var modelData
                                 required property int index
+                                visible: index !== 2 || !nodeMeters.visible
                                 spacing: 5
                                 HoverHandler { id: statItemHover }
                                 ToolTip.visible: statItemHover.hovered && modelData.tip.length > 0 && statsScroll.contentWidth <= statsScroll.width
@@ -560,10 +563,21 @@ VPage {
                     }
 
                     // Total time / GPU / output-vs-target orbs (replace "已测增强 P95").
+                    StudioStatus {
+                        id: nodeMeters
+                        objectName: "node-meters"
+                        visible: Theme.studio && !root.shortLayout && !statsBar.tight
+                        Layout.row: 0
+                        Layout.column: statsBar.compact ? 4 : 5
+                        compact: true
+                        player: veyra
+                        onDiagnostics: root.requestDiagnostics()
+                    }
                     ProPage.PerfOrbs {
                         id: nodeOrbs
                         objectName: "node-perf-orbs"
-                        visible: !root.shortLayout && !statsBar.tight
+                        visible: !Theme.studio && !root.shortLayout && !statsBar.tight
+                        onDiagnosticsRequested: root.requestDiagnostics()
                         Layout.row: 0
                         Layout.column: statsBar.compact ? 4 : 5
                         size: 32
@@ -658,7 +672,7 @@ VPage {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: Theme.rCard
-            color: Theme.shade(10, 10, 13)
+            color: Theme.studio ? Theme.studioSurface : Theme.shade(10, 10, 13)
             border.width: 1
             border.color: Theme.stroke
             clip: true
@@ -1115,7 +1129,7 @@ VPage {
                 z: 4
                 width: Math.min(parent.width - 48, emptyGuideRow.implicitWidth + 28)
                 height: emptyGuideRow.implicitHeight + 20
-                radius: 12
+                radius: Theme.studio ? Theme.rCard : 12
                 color: Theme.shade(20, 20, 24, 0.90)
                 border.width: 1
                 border.color: Theme.stroke2
@@ -1160,7 +1174,7 @@ VPage {
                 z: 4
                 width: toolsRow.implicitWidth + 8
                 height: toolsRow.implicitHeight + 8
-                radius: 12
+                radius: Theme.studio ? Theme.rCard : 12
                 color: Theme.shade(20, 20, 24, 0.94)
                 border.width: 1
                 border.color: Theme.stroke2
@@ -1331,8 +1345,8 @@ VPage {
         Behavior on y { enabled: box.animate; NumberAnimation { duration: Theme.d(550); easing.bezierCurve: Theme.spring } }
         onXChanged: wires.requestPaint()
         onYChanged: wires.requestPaint()
-        radius: 10
-        color: Theme.shade(29, 29, 34)
+        radius: Theme.studio ? Theme.rCard : 10
+        color: Theme.studio ? Theme.studioSurface : Theme.shade(29, 29, 34)
         border.width: 1
         border.color: Theme.stroke2
         Item {
@@ -1386,8 +1400,8 @@ VPage {
         z: root.selectedId === node.id ? 3 : (headDrag.active ? 4 : 1)
         width: node.type === "color" ? 360 : ["nr", "protection", "frame-generation"].indexOf(node.type)>=0 ? 320 : 272
         height: body.implicitHeight
-        radius: 10
-        color: Theme.shade(29, 29, 34)
+        radius: Theme.studio ? Theme.rCard : 10
+        color: Theme.studio ? Theme.studioSurface : Theme.shade(29, 29, 34)
         opacity: (node.enabled ? 1 : 0.74) * lifeOpacity
         property real lifeScale: 1
         property real lifeOpacity: 1
@@ -1482,11 +1496,13 @@ VPage {
                 objectName: "node-head-" + card.node.id
                 Layout.fillWidth: true
                 implicitHeight: 34
-                radius: 9
+                radius: Theme.studio ? Theme.rCtl : 9
                 // .bnode .bh: linear-gradient(90deg, hue 55 % into the card
                 // colour, hue 18 %), per node type.
                 readonly property color hue: root.hueOf(card.node.type)
                 function mix(a) {
+                    if (Theme.studio) return root.selectedId === card.node.id
+                            ? Qt.tint(Theme.studioSurface, Theme.accentSoft) : Theme.controlFill
                     if (Theme.light) {
                         const t = a * 0.34
                         return Qt.rgba(hue.r * t + 0.96 * (1 - t), hue.g * t + 0.97 * (1 - t), hue.b * t + 0.99 * (1 - t), 1)
@@ -1790,6 +1806,7 @@ VPage {
                             resettable: true; defaultValue: modelData.def
                             from: modelData.from; to: modelData.to
                             value: veyra.videoHdrParams[modelData.key] ?? modelData.def
+                            wheelStep: 1
                             onMoved: value => veyra.setVideoHdrParameter(modelData.key, Math.round(value))
                         }
                     }

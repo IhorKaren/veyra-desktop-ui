@@ -37,10 +37,10 @@ ColumnLayout {
             Rectangle {
                 required property int index
                 objectName:"colour-mixer-band-"+index
-                Layout.fillWidth:true;implicitHeight:22;radius:7
+                Layout.fillWidth:true; implicitHeight:Theme.studio ? 17 : 22; radius:Theme.studio ? 3 : 7
                 color:root.colors[index];border.width:2
                 border.color:root.band===index?Theme.t1:"transparent"
-                scale:root.band===index?1.08:1
+                scale:!Theme.studio && root.band===index ? 1.08 : 1
                 Behavior on scale { NumberAnimation {duration:Theme.d(400);easing.bezierCurve:Theme.spring} }
                 Behavior on border.color { ColorAnimation {duration:Theme.d(200)} }
                 TapHandler {onTapped:root.band=parent.index}
@@ -55,26 +55,33 @@ ColumnLayout {
             required property var modelData
             objectName:"colour-mixer-row-"+modelData.key
             Layout.fillWidth:true
-            implicitHeight: Math.max(Theme.rowMinHeight, parameterLabel.implicitHeight + 6)
-            Text {
+            readonly property bool wideRail: Theme.studio && width < 500
+            readonly property real labelHeight: Math.max(parameterLabel.implicitHeight, parameterValue.implicitHeight)
+            implicitHeight: wideRail ? labelHeight + mixerSlider.implicitHeight + 2
+                                     : Math.max(Theme.rowMinHeight, parameterLabel.implicitHeight + 6)
+            StudioParameterLabel {
                 id: parameterLabel
+                slider: mixerSlider
                 anchors.left: parent.left
-                anchors.right: mixerSlider.left
+                anchors.right: parent.wideRail ? parameterValue.left : mixerSlider.left
                 anchors.rightMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
+                y: ((parent.wideRail ? parent.labelHeight : parent.height) - height) / 2
                 text:root.names[root.band]+" · "+modelData.label;color:Theme.t2
                 font.family:Theme.fontUi;font.pixelSize:Theme.fsBody
                 wrapMode: Text.Wrap
             }
             VSlider {
                 id:mixerSlider
+                labelReset: true
+                presetValue: reference.colors?.find(c => c.index === root.state.index)?.[modelData.key]?.[root.band]
                 resettable:true;defaultValue:0
                 valueFromModel:true
                 objectName:"colour-mixer-"+modelData.key
-                anchors.right: parameterValue.left
-                anchors.rightMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(150, parent.width * 0.5)
+                anchors.right: parent.wideRail ? parent.right : parameterValue.left
+                anchors.rightMargin: parent.wideRail ? 0 : 12
+                y: parent.wideRail ? parent.labelHeight : (parent.height - height) / 2
+                implicitHeight: parent.wideRail ? 16 : 20
+                width: parent.wideRail ? parent.width : Math.min(150, parent.width * 0.5)
                 from:-100;to:100;center:true
                 showCenterFill:true
                 Accessible.name:root.names[root.band]+" · "+modelData.label
@@ -85,7 +92,7 @@ ColumnLayout {
                 objectName:"colour-mixer-value-"+modelData.key
                 id: parameterValue
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                y: ((parent.wideRail ? parent.labelHeight : parent.height) - height) / 2
                 width: Math.max(40, implicitWidth)
                 slider:mixerSlider
                 readonly property int amount:Math.round(root.state[modelData.key][root.band])

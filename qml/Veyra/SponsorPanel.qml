@@ -13,7 +13,7 @@ import QtQuick.Window
 ColumnLayout {
     id: panel
     signal openLink(string id)
-    spacing: 12
+    spacing: Theme.studio ? 6 : 12
 
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     readonly property var socials: [
@@ -70,10 +70,10 @@ ColumnLayout {
             anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: 18
             anchors.rightMargin: 18
-            spacing: 16
+            spacing: Theme.studio ? 8 : 16
             Rectangle {
                 Layout.alignment: Qt.AlignTop
-                implicitWidth: 48; implicitHeight: 48; radius: 14
+                implicitWidth: 48; implicitHeight: 48; radius: Theme.studio ? Theme.rCard : 14
                 color: Theme.accentSoft
                 VIcon { anchors.centerIn: parent; name: "coffee"; size: 24; color: Theme.accent }
             }
@@ -111,7 +111,7 @@ ColumnLayout {
         property real motionDy: 0
         transform: Translate { y: socialFlow.motionDy }
         Layout.fillWidth: true
-        spacing: 10
+        spacing: Theme.studio ? 6 : 10
         Repeater {
             model: panel.socials
             delegate: Item {
@@ -158,7 +158,7 @@ ColumnLayout {
                             Layout.topMargin: 10
                             implicitWidth: goRow.implicitWidth + 20
                             implicitHeight: 26
-                            radius: 8
+                            radius: Theme.studio ? Theme.rCtl : 8
                             color: socialHover.hovered ? Theme.accent : Theme.tint(0.06)
                             Behavior on color { ColorAnimation { duration: Theme.d(Theme.durFast) } }
                             Row {
@@ -199,7 +199,7 @@ ColumnLayout {
         property real motionDy: 0
         transform: Translate { y: patreonFlow.motionDy }
         Layout.fillWidth: true
-        spacing: 14
+        spacing: Theme.studio ? 8 : 14
         Repeater {
             model: [
                 { id: "patreon", label: qsTr("Patreon 主页"), background: "#B82131", hover: "#D32F40" },
@@ -235,7 +235,7 @@ ColumnLayout {
                         text: support.modelData.label
                         color: "#FFFFFF"
                         font.family: Theme.fontUi
-                        font.pixelSize: 16
+                        font.pixelSize: Theme.studio ? Theme.fsH2 : 16
                         font.weight: Font.Bold
                         elide: Text.ElideRight
                     }
@@ -259,7 +259,7 @@ ColumnLayout {
         property real motionDy: 0
         transform: Translate { y: codes.motionDy }
         Layout.fillWidth: true
-        spacing: 14
+        spacing: Theme.studio ? 8 : 14
         Repeater {
             model: [
                 { id: "wechat", label: qsTr("微信扫码") },
@@ -272,7 +272,7 @@ ColumnLayout {
                 width: 244
                 // Both cards take the taller code's height (572x602) so the labels line up.
                 height: 12 + 232 + 46
-                radius: 16
+                radius: Theme.studio ? Theme.rCard : 16
                 color: Theme.card2
                 border.width: 1
                 border.color: Theme.stroke

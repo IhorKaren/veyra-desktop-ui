@@ -19,8 +19,8 @@ Rectangle {
     // value and clicking 连接 (which takes no focus) or closing the dialog lost it.
     signal typed(string text)
     signal submitted(string text)
-    implicitHeight: 30
-    radius: 9
+    implicitHeight: Theme.fieldHeight
+    radius: Theme.studio ? Theme.rCtl : 9
     color: Theme.tint(0.04)
     border.width: 1
     border.color: field.activeFocus ? Theme.accent : Theme.stroke

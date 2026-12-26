@@ -83,6 +83,7 @@ ColumnLayout {
 
     component NrValueRow: VRow {
         id: valueRow
+        property bool fineParameter: false
         required property var spec
         required property double amount
         signal edited(double amount)
@@ -96,6 +97,10 @@ ColumnLayout {
         VSlider {
             id: rowSlider
             objectName: "nr-" + valueRow.spec.key
+            presetValue: {
+                const layer = reference.nr?.find(p => p.index === editor.layerData.index)
+                return (valueRow.fineParameter ? layer?.fineTune : layer)?.[valueRow.spec.key]
+            }
             valueFromModel: true
             live: valueRow.live
             liveInterval: valueRow.liveInterval
@@ -222,6 +227,7 @@ ColumnLayout {
         value: Math.round(percentSlider.displayedValue) + "%"
         VSlider {
             id: percentSlider
+            presetValue: reference.nr?.find(p => p.index === editor.layerData.index && p.manualSize)?.sizePercent
             objectName: "nr-size-percent"
             valueFromModel: true
             resettable: true; defaultValue: 100
@@ -497,6 +503,7 @@ ColumnLayout {
                 required property var modelData
                 spec: modelData
                 amount: editor.layerData.fineTune?.[modelData.key] ?? modelData.defaultValue
+                fineParameter: true
                 onEdited: amount => editor.edited(editor.layerData.index, "fine." + modelData.key, amount)
             }
         }

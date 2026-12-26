@@ -53,7 +53,7 @@ VPage {
         parent: homeScroll.contentItem
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(root.compact ? 8 : 12, Math.round((homeScroll.height - height) / 2))
-        spacing: root.compact ? 8 : 24
+        spacing: Theme.studio ? 14 : root.compact ? 8 : 24
 
         // .home .mark: 128px wide, drop-shadow(0 0 20px rgba(255,255,255,.35)) and the
         // 4.5s "breathe" loop: at 50% the glow is 30px at .55 and the mark scales 1.02.
@@ -74,7 +74,7 @@ VPage {
             // Only while the home page shows on GPU UI; in software UI mode keep the
             // idle home page completely static (0 presents/s) so CPU stays at 0%.
             SequentialAnimation on breath {
-                running: !Theme.reduced && mark.visible && !root.introHold && !(typeof vySoftwareUi !== "undefined" && vySoftwareUi)
+                running: !Theme.studio && !Theme.reduced && mark.visible && !root.introHold && !(typeof vySoftwareUi !== "undefined" && vySoftwareUi)
                 loops: Animation.Infinite
                 NumberAnimation { to: 1; duration: Theme.d(2250); easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0; duration: Theme.d(2250); easing.type: Easing.InOutSine }
@@ -84,7 +84,7 @@ VPage {
                 objectName: "home-logo"
                 anchors.centerIn: parent
                 source: Theme.logoImage
-                sourceSize.width: root.compact ? 42 : 128
+                sourceSize.width: Theme.studio ? 46 : root.compact ? 42 : 128
                 fillMode: Image.PreserveAspectFit
                 opacity: root.introHold ? 0 : 1
             }
@@ -94,7 +94,7 @@ VPage {
             MultiEffect {
                 source: logoImg
                 anchors.fill: logoImg
-                visible: !root.introHold && !Theme.light
+                visible: !Theme.studio && !root.introHold && !Theme.light
                 shadowEnabled: true
                 shadowColor: Theme.dusk ? "#F396CE" : "#FFFFFF"
                 shadowHorizontalOffset: 0
@@ -117,7 +117,7 @@ VPage {
             property real breath: 0
             // Only while it shows on GPU UI; keep software UI idle at 0 presents/s.
             SequentialAnimation on breath {
-                running: !Theme.reduced && duskMark.visible && !root.introHold && !(typeof vySoftwareUi !== "undefined" && vySoftwareUi)
+                running: !Theme.studio && !Theme.reduced && duskMark.visible && !root.introHold && !(typeof vySoftwareUi !== "undefined" && vySoftwareUi)
                 loops: Animation.Infinite
                 NumberAnimation { to: 1; duration: Theme.d(2250); easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0; duration: Theme.d(2250); easing.type: Easing.InOutSine }
@@ -135,7 +135,7 @@ VPage {
             Image {
                 id: wordmark
                 objectName: "home-wordmark"
-                height: Math.round(root.compact ? Math.min(90, root.height * 0.15)
+                height: Theme.studio ? 62 : Math.round(root.compact ? Math.min(90, root.height * 0.15)
                                                : Math.max(130, Math.min(210, root.height * 0.24)))
                 width: Math.round(height * 1164 / 969)
                 source: "wordmark-dusk.png"
@@ -218,11 +218,14 @@ VPage {
         Flow {
             id: srcGrid
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Math.min(1044, root.width - 48)
-            spacing: root.compact ? 8 : 12
-            readonly property int cardWidth: root.compact
+            Layout.preferredWidth: Math.min(Theme.studio ? 824 : 1044, root.width - 48)
+            spacing: Theme.studio ? 6 : root.compact ? 8 : 12
+            readonly property int columns: width >= 680 ? 3 : width >= 425 ? 2 : 1
+            readonly property int cardWidth: Theme.studio
+                ? Math.max(1, Math.floor((Layout.preferredWidth - (columns - 1) * spacing) / columns))
+                : root.compact
                 ? Math.max(1, Math.min(164, Math.floor((Layout.preferredWidth - 5 * spacing) / 6))) : 164
-            readonly property int cardHeight: root.compact ? 80 : 124
+            readonly property int cardHeight: Theme.studio ? 54 : root.compact ? 80 : 124
             // Capture subtitles name the last device. Remote Play always names
             // both supported transports, including before a console is saved.
             // Only the subtitle follows the live state. The cards themselves are a fixed
@@ -268,7 +271,7 @@ VPage {
                     width: slot.width
                     height: slot.height
                     radius: Theme.rCard
-                    color: cardHover.hovered ? Theme.card2 : Theme.card
+                    color: Theme.studio ? (cardHover.hovered ? Theme.accentSoft : Theme.editorFill) : cardHover.hovered ? Theme.card2 : Theme.card
                     border.width: 1
                     border.color: activeFocus ? Theme.accent : cardHover.hovered ? Theme.stroke2 : Theme.stroke
                     activeFocusOnTab: true
@@ -307,28 +310,34 @@ VPage {
                         }
                     }
                     // .srccard:hover { transform: translateY(-4px) }
-                    y: cardHover.hovered ? -4 : 0
+                    y: !Theme.studio && cardHover.hovered ? -4 : 0
                     Behavior on y { NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.spring } }
-                    scale: cardTap.pressed ? 0.97 : 1.0
+                    scale: !Theme.studio && cardTap.pressed ? 0.97 : 1.0
                     Behavior on scale { NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.spring } }
 
-                    ColumnLayout {
+                    GridLayout {
                         anchors.fill: parent
-                        anchors.margins: root.compact ? 8 : 14
-                        spacing: 0
+                        anchors.margins: Theme.studio ? 8 : root.compact ? 8 : 14
+                        columns: Theme.studio ? 2 : 1
+                        columnSpacing: 8
+                        rowSpacing: 0
                         Rectangle {
                             // .srccard .ico: 34x34, radius 10, translucent plate.
-                            implicitWidth: 34
-                            implicitHeight: 34
-                            radius: 10
-                            color: Theme.tint(0.06)
+                            implicitWidth: Theme.studio ? 24 : 34
+                            implicitHeight: implicitWidth
+                            radius: Theme.rCtl
+                            color: Theme.studio ? "transparent" : Theme.tint(0.06)
                             VIcon {
                                 anchors.centerIn: parent
                                 name: modelData.glyph
+                                color: Theme.studio ? Theme.accent : Theme.t1
                             }
                         }
-                        Item { Layout.fillHeight: true }
+                        Item { visible: !Theme.studio; Layout.fillHeight: true }
                         ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.rightMargin: Theme.studio && padBadge.visible ? padBadge.width + 4 : 0
                             spacing: 3
                             Text {
                                 Layout.fillWidth: true
@@ -355,9 +364,10 @@ VPage {
                     }
                     // PS5 手柄控制 is switched on for the capture card.
                     VTag {
+                        id: padBadge
                         anchors.top: parent.top
                         anchors.right: parent.right
-                        anchors.margins: 12
+                        anchors.margins: Theme.studio ? 6 : 12
                         visible: modelData.act === "capture" && veyra.ps5Control.enabled === true
                         text: qsTr("PS5 手柄")
                         kind: "acc"
@@ -393,14 +403,14 @@ VPage {
             readonly property var last: veyra.lastSource
             visible: last.kind !== undefined
             implicitWidth: srcGrid.width
-            implicitHeight: 54
-            radius: 14
+            implicitHeight: Theme.studio ? 46 : 54
+            radius: Theme.rCard
             border.width: 1
             border.color: Theme.stroke
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: Theme.accentSoft }
-                GradientStop { position: 1.0; color: Theme.tint(0.03) }
+                GradientStop { position: 1.0; color: Theme.studio ? Theme.accentSoft : Theme.tint(0.03) }
             }
             RowLayout {
                 anchors.fill: parent
@@ -408,11 +418,14 @@ VPage {
                 anchors.rightMargin: 10
                 spacing: 14
                 Rectangle {
-                    implicitWidth: 34; implicitHeight: 34; radius: 10
+                    implicitWidth: 34; implicitHeight: 34; radius: Theme.rCtl
                     color: Theme.accentSoft
                     VIcon {
                         anchors.centerIn: parent
-                        name: resume.last.kind === "screen" ? "monitor" : resume.last.kind === "capture" ? "video" : "gamepad"
+                        name: resume.last.kind === "screen" ? "monitor"
+                            : resume.last.kind === "capture" ? "video"
+                            : resume.last.kind === "network" ? "cast"
+                            : "gamepad"
                         color: Theme.accent
                     }
                 }
@@ -483,7 +496,7 @@ VPage {
                         readonly property bool isImage: !modelData.network && /\.(png|jpe?g|bmp|webp|tiff?)$/i.test(modelData.path)
                     width: Math.min(recent.width, chipRow.implicitWidth + 22)
                     height: 28
-                    radius: 99
+                    radius: Theme.studio ? Theme.rCtl : 99
                     opacity: modelData.exists ? 1 : 0.45
                     color: chipHover.hovered && modelData.exists ? Theme.tint(0.08) : Theme.tint(0.04)
                     border.width: 1

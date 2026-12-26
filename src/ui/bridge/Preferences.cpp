@@ -105,11 +105,11 @@ QVariantList QmlPlayerBridge::readComponentList() const {
         {"loaded",rifeInstalled},{"experimental",true}};
     const auto vfgDirectory=pipeline::VfgBackend::runtimeDirectory(runtime::localRuntimeDirectory().wstring());
     const bool vfgAvailable=pipeline::VfgBackend::runtimeAvailable(runtime::localRuntimeDirectory().wstring());
-    out<<QVariantMap{{"name",QStringLiteral("VFG (CUDA 原版)")},{"detail",QString::fromStdWString(vfgDirectory)},
+    out<<QVariantMap{{"name",tr("VFG (CUDA 原版)")},{"detail",QString::fromStdWString(vfgDirectory)},
         {"loaded",vfgAvailable},{"experimental",true}};
     const auto amdVfgDirectory=pipeline::VfgAmdDmlBackend::runtimeDirectory(runtime::localRuntimeDirectory().wstring());
     const bool amdVfgAvailable=pipeline::VfgAmdDmlBackend::runtimeAvailable(runtime::localRuntimeDirectory().wstring());
-    out<<QVariantMap{{"name",QStringLiteral("VFG (性能优化版 · DirectML)")},{"detail",QString::fromStdWString(amdVfgDirectory)},
+    out<<QVariantMap{{"name",tr("VFG (性能优化版 · DirectML)")},{"detail",QString::fromStdWString(amdVfgDirectory)},
         {"loaded",amdVfgAvailable},{"experimental",true}};
     const auto manifest = runtime::localRuntimeDirectory() / L"release-runtime-manifest.json";
     QFile file(QString::fromWCharArray(manifest.c_str()));
@@ -197,6 +197,11 @@ gfx::GpuPriority automaticGpuPriority(bool fullscreen) {
 QString QmlPlayerBridge::gpuPriorityMode() const {
     const auto mode = impl_->prefString("gpuPriority");
     return isGpuPriorityMode(mode) ? mode : QStringLiteral("realtime");
+}
+QString QmlPlayerBridge::nvidiaPowerProfileMode() const {
+    const auto mode = impl_->prefString("nvidiaPowerProfileMode");
+    if (mode == QLatin1String("always") || mode == QLatin1String("off")) return mode;
+    return QStringLiteral("auto");
 }
 void QmlPlayerBridge::applyAutomaticGpuPriority() {
     if (gpuPriorityMode() != QLatin1String("auto")) return;
@@ -413,12 +418,19 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         {"vfgFlowResolution", {540, 1080}},
         {"vfgHighFlowResolution", {384, 540}},
         {"vsrStrength", {0, 100}},
-        {"nisSharpness", {0, 100}}};
-    static const QStringList flags{"gameSubEnabled", "recordHevc", "recordCfr", "recordAudio", "recordGameSubHud", "virtualCameraSubtitles", "recordMic", "recordMicTrack", "replayEnabled", "subtitleEnabled", "subtitleBackground", "subtitleFit",
-                                   "subtitleSecondLanguage", "audioForceStereo", "captureAudioMonitor", "captureHdmiPassthrough", "holdCompare",
+        {"nisSharpness", {0, 100}},
+        {"hdrOverlayNits", {100, 500}},
+        {"recordingTimerOffsetX", {-8192, 8192}},
+        {"recordingTimerOffsetY", {-8192, 8192}},
+        // Danmaku & Live Chat overlay controls (Layer 2 post-VFG).
+        {"danmakuOpacity", {20, 100}},
+        {"danmakuArea", {25, 100}},
+        {"danmakuSpeed", {70, 150}}};
+    static const QStringList flags{"gameSubEnabled", "recordHevc", "recordCfr", "recordAudio", "recordGameSubHud", "recordingTimerVisible", "virtualCameraSubtitles", "recordMic", "recordMicTrack", "replayEnabled", "subtitleEnabled", "subtitleBackground", "subtitleFit",
+                                   "subtitleSecondLanguage", "danmakuEnabled", "audioForceStereo", "captureAudioMonitor", "captureHdmiPassthrough", "holdCompare",
                                    "magewellLowLatency", "blackmagicNativeCapture", "captureShowAllFrameRates", "cinePillHidden", "exportStopsPlayback", "obsGameCapture", "autoResume", "startFullscreen", "fullscreenMemoryProtection", "prewarmEnhancement", "prewarmNgxCore", "processAtDisplaySize", "hdrFgCompatibility", "computeOnMonitorGpu", "deinterlace", "networkAutoReconnect",
                                    // 设置 → 外观 → 启动动画 / 剔除遮罩（2.1.9）
-                                   "introAnimation", "exclusionOverlay", "fullscreenFrameStats",
+                                   "introAnimation", "exclusionOverlay", "fullscreenFrameStats", "studioAutoPrepare",
                                    "sourcePresetMemory", "playlistPinned", "fgBorderGuard", "fgAntiFlicker", "amdFlowPyramid", "amdFlowObject",
                                    "vfgPerfOptimized", "fsr4Win10Unlock", "autoWindowsHdr", "proMetersCollapsed",
                                    // Node canvas: left-drag pan for a keyboard or trackpad with no middle button.
@@ -470,6 +482,23 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const QString v = value.toString();
         if (v != QLatin1String("classic") && v != QLatin1String("light") && v != QLatin1String("dusk")) return false;
         stored = v;
+    } else if (key == QLatin1String("studioPalette")) {
+        const QString v = value.toString();
+        if (v != QLatin1String("classic") && v != QLatin1String("light") &&
+            v != QLatin1String("dusk") && v != QLatin1String("system")) return false;
+        stored = v;
+    } else if (key == QLatin1String("studioAccent") || key == QLatin1String("studioPreview") ||
+               key == QLatin1String("studioPanelDark") || key == QLatin1String("studioPanelLight") ||
+               key == QLatin1String("studioPanelDusk")) {
+        const QString v = value.toString().trimmed();
+        if (key == QLatin1String("studioAccent") &&
+            (v == QLatin1String("mint") || v == QLatin1String("orange") || v == QLatin1String("white"))) {
+            stored = v;
+        } else {
+            const auto color = QColor::fromString(v);
+            if (!color.isValid() || v.size() != 7 || !v.startsWith(u'#')) return false;
+            stored = color.name(QColor::HexRgb);
+        }
     } else if (key == QLatin1String("accent")) {
         const QString v = value.toString();
         if (v != QLatin1String("orange") && v != QLatin1String("white")) return false;
@@ -501,6 +530,10 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const QString v = value.toString();
         if (!isGpuPriorityMode(v)) return false;
         stored = v;
+    } else if (key == QLatin1String("nvidiaPowerProfileMode")) {
+        const QString v = value.toString();
+        if (v != QLatin1String("auto") && v != QLatin1String("always") && v != QLatin1String("off")) return false;
+        stored = v;
     } else if (key == QLatin1String("presentScaling")) {
         const QString v = value.toString();
         if (v != QLatin1String("high") && v != QLatin1String("fast")) return false;
@@ -528,7 +561,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         stored = name;
     } else if (key == QLatin1String("language")) {
         const QString v = value.toString();
-        static const QStringList languages{"auto", "zh-CN", "zh-TW", "en", "ja", "ko", "es", "fr", "de", "pt-BR", "ru", "tr"};
+        static const QStringList languages{"auto", "zh-CN", "zh-TW", "en", "ja", "ko", "es", "fr", "de", "pt-BR", "ru", "tr", "pl"};
         if (!languages.contains(v)) return false;
         stored = v;
     } else if (key == QLatin1String("monitorGpu")) {
@@ -543,6 +576,16 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const QString v = value.toString();
         static const QStringList sizes{"1280x800", "1600x1000", "1920x1200", "last"};
         if (!sizes.contains(v)) return false;
+        stored = v;
+    } else if (key == QLatin1String("onlineYtAuthMode")) {
+        const QString v = value.toString();
+        if (v != QLatin1String("anonymous") && v != QLatin1String("firefox") && v != QLatin1String("cookies_file")) return false;
+        stored = v;
+    } else if (key == QLatin1String("onlineYtCookiesPath") || key == QLatin1String("onlineYtExtractorArgs") ||
+               key == QLatin1String("onlineYtDlpPath") || key == QLatin1String("onlineDenoPath") ||
+               key == QLatin1String("onlineStreamlinkPath")) {
+        const QString v = value.toString().trimmed();
+        if (v.size() > 1024) return false;
         stored = v;
     } else {
         return false;
@@ -562,6 +605,16 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
     return true;
 }
 void QmlPlayerBridge::applyPreference(const QString& key) {
+    if (key == QLatin1String("danmakuEnabled") || key == QLatin1String("danmakuOpacity") ||
+        key == QLatin1String("danmakuArea") || key == QLatin1String("danmakuSpeed")) {
+        syncDanmakuConfig();
+        return;
+    }
+    if (key == QLatin1String("onlineYtDlpPath") || key == QLatin1String("onlineDenoPath") ||
+        key == QLatin1String("onlineStreamlinkPath")) {
+        refreshOnlineResolverTools();
+        return;
+    }
     if (key == QLatin1String("gameSubEnabled")) {
         const bool enabled = impl_->prefBool("gameSubEnabled", false);
         if (enabled) impl_->gameSubHudSourceChecked = false;
@@ -639,6 +692,12 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
     static const QStringList replayKeys{"replayEnabled", "replaySeconds", "recordBitrateMbps", "recordFps", "recordHevc", "recordCfr",
                                         "recordAudio", "recordMic", "recordMicDevice", "recordMicTrack", "recordMultipass", "recordPsychoAq"};
     if (replayKeys.contains(key)) syncReplay();
+    if(key==QLatin1String("hdrOverlayNits")){
+        const float nits = float(std::clamp(impl_->prefInt("hdrOverlayNits", 203), 100, 500));
+        impl_->engine.displayOverlays().hdrOverlayNits.store(nits, std::memory_order_relaxed);
+        impl_->engine.captureOverlays().hdrOverlayNits.store(nits, std::memory_order_relaxed);
+        return;
+    }
     if(key==QLatin1String("hdrFgCompatibility")){
         impl_->presentation.hdrFgCompatibility=impl_->prefBool("hdrFgCompatibility",false);
         impl_->engine.requestPresentation(impl_->presentation);
@@ -665,6 +724,7 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
             : mode == QLatin1String("high") ? gfx::GpuPriority::High : gfx::GpuPriority::Realtime;
         gfx::requestGpuPriority(priority, automatic);
     }
+    if (key == QLatin1String("nvidiaPowerProfileMode")) syncNvidiaPowerProfileAsync();
     if(key==QLatin1String("overlayCompat"))updateLiveCompanionCompat();
     if(key==QLatin1String("obsCompat"))applyCoRunningCap();
     if(key==QLatin1String("processAtDisplaySize"))impl_->engine.setDisplayProcessing(impl_->prefBool("processAtDisplaySize",false));
@@ -810,7 +870,7 @@ QString QmlPlayerBridge::audioOutputStatus() const {
     }
     const auto& a = impl_->audioActive;
     if (!a.valid) return tr("尚未打开音频输出");
-    QString text = QString::fromStdWString(a.name.empty() ? L"(未命名设备)" : a.name) + tr(" · %1 声道").arg(a.channels);
+    QString text = (a.name.empty() ? tr("(未命名设备)") : QString::fromStdWString(a.name)) + tr(" · %1 声道").arg(a.channels);
     if (a.downmix) text += tr(" · 下混");
     if (a.fallback) text = tr("所选设备不可用，已回落到系统默认：") + text;
     return text;

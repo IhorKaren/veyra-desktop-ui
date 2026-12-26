@@ -13,16 +13,16 @@ Rectangle {
     color: Theme.card
     border.width: 1
     border.color: Theme.stroke
-    implicitHeight: inner.height + 28
+    implicitHeight: inner.height + 2 * Theme.editorInset
 
     ColumnLayout {
         id: inner
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
+        anchors.leftMargin: Theme.editorInset
+        anchors.rightMargin: Theme.editorInset
         anchors.top: parent.top
-        anchors.topMargin: 14
+        anchors.topMargin: Theme.editorInset
         spacing: 6
     }
 }

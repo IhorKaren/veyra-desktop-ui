@@ -11,6 +11,18 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    // Session opt-in, independent of the user's stored palette and startup options.
+    readonly property bool studio: Qt.application.arguments.indexOf("--studio-ui") !== -1
+    // The engine's exact match can become Custom after source-specific adjustments.
+    // The active A/B reference changes only after the bridge accepts the selection.
+    function presetLabel(player) {
+        if (studio && player.nodeMode !== 1) {
+            const name = player.studioState?.reference?.name
+            if (name && (player.presets || []).some(p => !p.nodeMode && p.name === name))
+                return name
+        }
+        return player.currentPresetName || ""
+    }
     // --- palette ------------------------------------------------------------
     property string paletteName: "classic"
     readonly property bool light: paletteName === "light"
@@ -19,20 +31,49 @@ QtObject {
     readonly property bool dark: !light
 
     // --- surfaces (app.css .vy) -------------------------------------------
-    readonly property color card: light ? "#FFFFFF" : dusk ? "#161425" : "#131317"
-    readonly property color card2: light ? "#F3F5F9" : dusk ? "#1C192C" : "#19191E"
-    readonly property color card3: light ? "#E5E9F0" : dusk ? "#262238" : "#24242A"
-    readonly property color popover: light ? "#FFFFFF" : dusk ? "#1D1A2D" : "#1B1B20"
-    readonly property color dialog: light ? "#FAFBFD" : dusk ? "#171526" : "#141418"
+    property var studioPrefs: ({})
+    readonly property string panelKey: light ? "studioPanelLight" : dusk ? "studioPanelDusk" : "studioPanelDark"
+    readonly property string panelDefault: light ? "#f5f6f8" : dusk ? "#161425" : "#1e2124"
+    readonly property color studioPreview: validHex(studioPrefs.studioPreview) ? studioPrefs.studioPreview : "#08090a"
+    readonly property color studioSurface: {
+        const hex = studioPrefs[panelKey]
+        if (!validHex(hex)) return panelDefault
+        // Retain readable labels when entering a panel color from the opposite palette.
+        return contrast(hex, light ? "#14171f" : "#f3f3f5", 8)
+    }
+    readonly property color card: studio ? studioSurface : light ? "#FFFFFF" : dusk ? "#161425" : "#131317"
+    function validHex(hex) { return typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex) }
+    function luminance(c) {
+        const linear = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)
+        const rgb = typeof c === "string" ? Qt.color(c) : c
+        return .2126 * linear(rgb.r) + .7152 * linear(rgb.g) + .0722 * linear(rgb.b)
+    }
+    function contrast(hex, surface, target) {
+        const c = Qt.color(hex), base = luminance(surface), end = base > .179 ? 0 : 1
+        for (let step = 0; step < 40; ++step) {
+            const mix = v => v + (end - v) * step / 40
+            const result = Qt.rgba(mix(c.r), mix(c.g), mix(c.b), 1)
+            const l = luminance(result)
+            if ((Math.max(l,base)+.05)/(Math.min(l,base)+.05) >= target) return result
+        }
+        return Qt.rgba(end,end,end,1)
+    }
+    // Derive editor surfaces from the user's panel color in Studio.
+    readonly property color editorFill: Qt.tint(studioSurface, tint(.032))
+    readonly property color controlFill: Qt.tint(studioSurface, tint(.065))
+    readonly property color card2: studio ? editorFill : light ? "#F3F5F9" : dusk ? "#1C192C" : "#19191E"
+    readonly property color card3: studio ? controlFill : light ? "#E5E9F0" : dusk ? "#262238" : "#24242A"
+    readonly property color popover: studio ? Qt.tint(studioSurface, tint(.04)) : light ? "#FFFFFF" : dusk ? "#1D1A2D" : "#1B1B20"
+    readonly property color dialog: studio ? studioSurface : light ? "#FAFBFD" : dusk ? "#171526" : "#141418"
     readonly property color stroke: light ? Qt.rgba(0.059, 0.090, 0.165, 0.09)
                                   : dusk ? Qt.rgba(0.88, 0.84, 1, 0.09) : Qt.rgba(1, 1, 1, 0.07)
     readonly property color stroke2: light ? Qt.rgba(0.059, 0.090, 0.165, 0.15)
                                    : dusk ? Qt.rgba(0.88, 0.84, 1, 0.16) : Qt.rgba(1, 1, 1, 0.13)
     // The app background: a radial gradient in the prototype, approximated here
     // with the three stops it interpolates between.
-    readonly property color bgOuter: light ? "#E7EBF2" : dusk ? "#100E1D" : "#070709"
-    readonly property color bgMid: light ? "#F1F3F7" : dusk ? "#161328" : "#0C0C10"
-    readonly property color bgInner: light ? "#F9FAFC" : dusk ? "#201B34" : "#17171C"
+    readonly property color bgOuter: studio ? studioSurface : light ? "#E7EBF2" : dusk ? "#100E1D" : "#070709"
+    readonly property color bgMid: studio ? studioSurface : light ? "#F1F3F7" : dusk ? "#161328" : "#0C0C10"
+    readonly property color bgInner: studio ? studioSurface : light ? "#F9FAFC" : dusk ? "#201B34" : "#17171C"
     readonly property color videoBlack: "#000000"
 
     // Ink-tinted translucent overlay: replaces raw Qt.rgba(1,1,1,a) across controls
@@ -58,26 +99,26 @@ QtObject {
     }
 
     // --- top dock & floating playback bar tokens ----------------------------
-    readonly property color dockBg: light ? "#FCFDFF" : shade(0, 0, 0)
-    readonly property color dockBorder: light ? "#D7DEE9" : Qt.rgba(1, 1, 1, 0.1)
-    readonly property color dockInd: light ? "#E4E8F1" : shade(38, 38, 45)
-    readonly property color dockHover: light ? Qt.rgba(0.059, 0.090, 0.165, 0.07) : shade(26, 26, 31)
-    readonly property color dockFg: light ? "#14171F" : "#FFFFFF"
+    readonly property color dockBg: studio ? studioSurface : light ? "#FCFDFF" : shade(0, 0, 0)
+    readonly property color dockBorder: studio ? stroke2 : light ? "#D7DEE9" : Qt.rgba(1, 1, 1, 0.1)
+    readonly property color dockInd: studio ? accentSoft : light ? "#E4E8F1" : shade(38, 38, 45)
+    readonly property color dockHover: studio ? controlFill : light ? Qt.rgba(0.059, 0.090, 0.165, 0.07) : shade(26, 26, 31)
+    readonly property color dockFg: studio ? t1 : light ? "#14171F" : "#FFFFFF"
 
     // Bar borders are pre-blended to high opacity against barBg because QML
     // Rectangle draws its border directly over the transparent window surface
     // rather than compositing over its fill (low-alpha dark borders produce a
     // dark halo around the outer perimeter).
-    readonly property color barBg: light ? Qt.rgba(0.969, 0.976, 0.988, 0.96)
+    readonly property color barBg: studio ? studioSurface : light ? Qt.rgba(0.969, 0.976, 0.988, 0.96)
                                  : dusk ? Qt.rgba(0.094, 0.082, 0.157, 0.92)
                                         : Qt.rgba(0.082, 0.084, 0.102, 0.92)
-    readonly property color barBorder: light ? Qt.rgba(0.835, 0.863, 0.906, 0.96)
+    readonly property color barBorder: studio ? stroke2 : light ? Qt.rgba(0.835, 0.863, 0.906, 0.96)
                                      : dusk ? Qt.rgba(0.28, 0.25, 0.36, 0.94)
                                             : Qt.rgba(0.22, 0.23, 0.27, 0.94)
-    readonly property color barPlayBg: light ? "#161922" : "#FFFFFF"
-    readonly property color barPlayFg: light ? "#FFFFFF" : "#0A0A0C"
-    readonly property color seekFill: light ? accent : "#FFFFFF"
-    readonly property color seekThumb: "#FFFFFF"
+    readonly property color barPlayBg: studio ? accent : light ? "#161922" : "#FFFFFF"
+    readonly property color barPlayFg: studio ? studioSurface : light ? "#FFFFFF" : "#0A0A0C"
+    readonly property color seekFill: studio ? accent : light ? accent : "#FFFFFF"
+    readonly property color seekThumb: studio ? accent : "#FFFFFF"
     readonly property color seekThumbBorder: light ? accent : "transparent"
 
     // --- text -------------------------------------------------------------
@@ -94,21 +135,29 @@ QtObject {
     // --- accent and state -------------------------------------------------
     // 设置 → 强调色: orange (default; sunset gradient in dusk; deep amber in light) or
     // "white" (monochrome glow in dark; refined graphite ink in light).
-    property string accentName: "orange"
+    property string accentName: studio ? "mint" : "orange"
+    readonly property bool mint: studio && accentName === "mint"
     readonly property bool accentWhite: accentName === "white"
-    readonly property color accent: accentWhite ? (light ? "#1A1E28" : dusk ? "#FFF6FB" : "#F3F3F5")
+    readonly property bool customAccent: studio && validHex(accentName)
+    readonly property color accent: customAccent ? contrast(accentName, studioSurface, 4.5)
+                                  : mint ? (light ? "#087968" : "#68d4ba")
+                                  : accentWhite ? (light ? "#1A1E28" : dusk ? "#FFF6FB" : "#F3F3F5")
                                   : (light ? "#E56717" : dusk ? "#F287A7" : "#FF8A3D")
-    readonly property color accentInk: accentWhite ? (light ? "#FFFFFF" : dusk ? "#1E0B1A" : "#0B0B0E")
+    readonly property color accentInk: customAccent ? (luminance(accent) > .179 ? "#000000" : "#ffffff")
+                                     : mint ? (light ? "#ffffff" : "#10251f")
+                                     : accentWhite ? (light ? "#FFFFFF" : dusk ? "#1E0B1A" : "#0B0B0E")
                                      : (light ? "#FFFFFF" : dusk ? "#2A0B1E" : "#1B0E04")
-    readonly property color accentSoft: accentWhite ? (light ? Qt.rgba(0.102, 0.118, 0.157, 0.10) : Qt.rgba(1, 1, 1, 0.1))
+    readonly property color accentSoft: mint || customAccent ? Qt.rgba(accent.r, accent.g, accent.b, .15)
+                                      : accentWhite ? (light ? Qt.rgba(0.102, 0.118, 0.157, 0.10) : Qt.rgba(1, 1, 1, 0.1))
                                       : light ? Qt.rgba(0.898, 0.404, 0.090, 0.12)
                                       : dusk ? Qt.rgba(0.949, 0.529, 0.655, 0.15) : Qt.rgba(1, 0.541, 0.239, 0.14)
-    readonly property color accentGlow: accentWhite ? (light ? Qt.rgba(0.102, 0.118, 0.157, 0.24) : dusk ? Qt.rgba(0.96, 0.62, 0.82, 0.42) : Qt.rgba(1, 1, 1, 0.35))
+    readonly property color accentGlow: mint || customAccent ? Qt.rgba(accent.r, accent.g, accent.b, .35)
+                                      : accentWhite ? (light ? Qt.rgba(0.102, 0.118, 0.157, 0.24) : dusk ? Qt.rgba(0.96, 0.62, 0.82, 0.42) : Qt.rgba(1, 1, 1, 0.35))
                                       : light ? Qt.rgba(0.898, 0.404, 0.090, 0.30)
                                       : dusk ? Qt.rgba(0.949, 0.529, 0.655, 0.38) : Qt.rgba(1, 0.541, 0.239, 0.35)
     // The sunset accent fills as a gradient (VAccentFill.qml): peach -> pink,
     // on to lilac along the seek bars.
-    readonly property bool accentGradient: dusk && !accentWhite
+    readonly property bool accentGradient: dusk && !accentWhite && !mint && !customAccent
     readonly property color accentFrom: "#F0B17B"
     readonly property color accentTo: "#EF6FA3"
     readonly property color accentFar: "#BB96F3"
@@ -139,9 +188,16 @@ QtObject {
     readonly property color padY: "#E9C341"
 
     // --- geometry (--r-win / --r-card / --r-ctl) --------------------------
-    readonly property int rWindow: 8
-    readonly property int rCard: 14
-    readonly property int rCtl: 10
+    function transportHeight(timeline) { return studio ? (timeline ? 56 : 38) : (timeline ? 64 : 48) }
+    readonly property int rWindow: studio ? 4 : 8
+    readonly property int rCard: studio ? 4 : 14
+    readonly property int rCtl: studio ? 3 : 10
+    readonly property int dialogInset: studio ? 12 : 20
+    readonly property int dialogEdge: studio ? 10 : 16
+    readonly property int panelGap: studio ? 6 : 12
+    readonly property int editorInset: studio ? 9 : 14
+    readonly property int fieldHeight: studio ? 24 : 30
+    readonly property int sectionHeight: studio ? 30 : 48
 
     // --- motion (--spring / --spring-soft / --out) ------------------------
     property bool reduced: false
@@ -170,27 +226,28 @@ QtObject {
     readonly property var easeOut: [0.2, 0.8, 0.2, 1.0, 1.0, 1.0]
 
     // --- type (--f-ui / --f-mono and the .h1/.h2/.h3 scale) ---------------
-    readonly property string fontUi: Qt.uiLanguage === "ja" ? "Yu Gothic UI"
+    readonly property string fontUi: studio && Qt.uiLanguage.startsWith("en") ? "Segoe UI"
+                                   : Qt.uiLanguage === "ja" ? "Yu Gothic UI"
                                    : Qt.uiLanguage === "ko" ? "Malgun Gothic"
                                    : Qt.uiLanguage === "zh-TW" ? "Microsoft JhengHei UI" : "Noto Sans SC"
     readonly property var axesDemiBold: ({ "wght": 600 })
     readonly property var axesMedium: ({ "wght": 500 })
     readonly property string fontMono: "Consolas"
     readonly property real fsEyebrow: 11
-    readonly property real fsSmall: 11.5
-    readonly property real fsBody: 12.5
-    readonly property real fsH3: 15
-    readonly property real fsH2: 18
-    readonly property real fsH1: 26
+    readonly property real fsSmall: studio ? 11 : 11.5
+    readonly property real fsBody: studio ? 12 : 12.5
+    readonly property real fsH3: studio ? 13 : 15
+    readonly property real fsH2: studio ? 15 : 18
+    readonly property real fsH1: studio ? 19 : 26
 
     // --- component metrics from the CSS -----------------------------------
-    readonly property int ctlHeight: 32
-    readonly property int rowMinHeight: 38
-    readonly property int switchWidth: 34
-    readonly property int switchHeight: 20
-    readonly property int switchKnob: 14
-    readonly property int sliderKnob: 13
-    readonly property int tagHeight: 20
+    readonly property int ctlHeight: studio ? 26 : 32
+    readonly property int rowMinHeight: studio ? 29 : 38
+    readonly property int switchWidth: studio ? 22 : 34
+    readonly property int switchHeight: studio ? 12 : 20
+    readonly property int switchKnob: studio ? 8 : 14
+    readonly property int sliderKnob: studio ? 8 : 13
+    readonly property int tagHeight: studio ? 18 : 20
     readonly property int dialogWidth: 640
     readonly property int popoverMinWidth: 220
 }

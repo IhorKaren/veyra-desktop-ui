@@ -26,7 +26,7 @@ ColumnLayout {
     readonly property int driveLearningAction: names.length
     readonly property int quickLearningAction: names.length + 1
     signal layoutPicked(bool driving)
-    spacing: 9
+    spacing: Theme.studio ? 5 : 9
 
     ConsolePadLabels { id: labels; xbox: page.xbox }
 
@@ -536,15 +536,15 @@ ColumnLayout {
             id: editor
             objectName: "controller-panel-binding-editor"
             readonly property real controlsBottom: form.y + editSlots.y + editSlots.height
-            implicitHeight: form.implicitHeight + 20
+            implicitHeight: form.implicitHeight + 2 * form.x
             radius: Theme.rCard
             color: Theme.popover
             border.color: Theme.stroke2
             ColumnLayout {
                 id: form
-                x: 10
-                y: 10
-                width: Math.max(0, parent.width - 20)
+                x: Theme.studio ? 6 : 10
+                y: x
+                width: Math.max(0, parent.width - 2 * x)
                 spacing: 7
                 RowLayout {
                     Layout.fillWidth: true

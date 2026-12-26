@@ -100,11 +100,11 @@ Item {
         id: card
         // Cut out of the native video window (main.cpp syncVideoCovers).
         objectName: "videoCover"
-        property real coverRadius: 16
+        property real coverRadius: Theme.studio ? Theme.rCard : 16
         anchors.centerIn: parent
         width: Math.min(box.cardWidth, box.width - 32)
         height: col.implicitHeight + 32
-        radius: 16
+        radius: Theme.studio ? Theme.rCard : 16
         color: Theme.dialog
         border.width: 1
         border.color: Theme.stroke2
@@ -129,12 +129,12 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 16
-            spacing: 14
+            spacing: Theme.studio ? 8 : 14
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: Theme.studio ? 6 : 12
                 Rectangle {
-                    implicitWidth: 34; implicitHeight: 34; radius: 10
+                    implicitWidth: Theme.studio ? 24 : 34; implicitHeight: implicitWidth; radius: Theme.studio ? Theme.rCard : 10
                     color: Theme.tint(0.06)
                     VIcon { anchors.centerIn: parent; name: box.glyph }
                 }
@@ -161,7 +161,7 @@ Item {
             ColumnLayout {
                 id: extraCol
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: Theme.studio ? 6 : 10
                 visible: children.length > 0
             }
             RowLayout {

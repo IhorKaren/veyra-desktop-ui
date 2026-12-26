@@ -100,15 +100,19 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 16
-        width: actions.implicitWidth + 20
-        height: actions.implicitHeight + 14
-        radius: 10
+        width: Theme.studio ? Math.min(parent.width - 16, actions.implicitWidth + 16) : actions.implicitWidth + 20
+        height: actions.implicitHeight + (Theme.studio ? 8 : 14)
+        radius: Theme.studio ? Theme.rCtl : 10
         color: Theme.card
         border.color: Theme.stroke
         RowLayout {
             id: actions
+            width: parent.width - (Theme.studio ? 16 : 20)
             anchors.centerIn: parent
             Text {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                elide: Text.ElideLeft
                 text: editor.ready ? qsTr("拖动边缘或移动裁剪框 · %1 × %2")
                                          .arg(veyra.sourceWidth - editor.cut.left - editor.cut.right)
                                          .arg(veyra.sourceHeight - editor.cut.top - editor.cut.bottom) : veyra.statusText

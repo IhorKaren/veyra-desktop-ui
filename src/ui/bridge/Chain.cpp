@@ -604,6 +604,10 @@ QVariantList QmlPlayerBridge::effectCatalog() const {
             for(const auto& choice:fgBackendChoices())if(!choice.toMap().value("disabled").toBool()){
                 cap=QVariantMap{{"available",true},{"reason",QString{}}};break;
             }
+        if(info.type==engine::EffectType::SuperResolution && !cap.value("available").toBool())
+            for(const auto& choice:srBackendChoices())if(!choice.toMap().value("disabled").toBool()){
+                cap=QVariantMap{{"available",true},{"reason",QString{}}};break;
+            }
         item["disabled"] = !cap.value("available").toBool();
         item["note"] = cap.value("reason");
         out << item;
@@ -667,6 +671,7 @@ void QmlPlayerBridge::setNodeMode(int mode) {
     }
     impl_->session = impl_->savedSession = candidate;
     impl_->restoreConfiguration(configuration);
+    clearStudioComparison();
     impl_->revalidate();
     impl_->options = engine::PlayerOptions::from(next,engine::runtimeOrder(impl_->activeRuntime()));
     emitChainChanged();
@@ -826,6 +831,28 @@ int QmlPlayerBridge::addEffect(const QString& type, bool residualStack) {
         for(const auto& choice:fgBackendChoices()){
             const auto row=choice.toMap();if(row.value("disabled").toBool()||row.value("download").toBool())continue;
             return addEffect(row.value("id").toString()+QStringLiteral("-fg"));
+        }
+    }
+    // Mirror effectCatalog(): when adding SR and the current videoSrQuality is
+    // unavailable (e.g. RTX VSR on a non-RTX card), fall back to an available SR backend (#637).
+    if (type == QLatin1String("sr") && !effectAvailability(type).value("available").toBool()) {
+        const auto caps = effectCapabilities();
+        const auto srRuns = [&](uint32_t quality) {
+            return caps.value("sr" + QString::number(quality)).toMap().value("available").toBool();
+        };
+        const engine::VideoSrAvailability srAvailable{
+            srRuns(engine::kDefaultVideoSrQuality), srRuns(engine::kVideoSrFsr),
+            srRuns(engine::kVideoSrNis), srRuns(engine::kVideoSrAmf10),
+            srRuns(engine::kVideoSrXess), srRuns(engine::kVideoSrFsr4), srRuns(0)};
+        const auto gpu = effectGpu();
+        const uint32_t savedSr = settings().videoSrQuality;
+        const uint32_t nextSr = engine::restoredVideoSrQuality(savedSr, false, srAvailable, gpu.vendor, gpu.rtx);
+        if (nextSr != savedSr && srRuns(nextSr)) {
+            auto next = settings();
+            next.videoSrQuality = nextSr;
+            if (impl_->chain.mode == engine::ChainMode::Node) impl_->draftGlobals.videoSrQuality = nextSr;
+            impl_->commit(std::move(next));
+            emit settingsChanged();
         }
     }
     const auto cap = effectAvailability(type);
@@ -1021,6 +1048,7 @@ int QmlPlayerBridge::addEffect(const QString& type, bool residualStack) {
         impl_->selectedColour=colourSelected;
         impl_->revalidate();emit notice(uiText(error),true);return -1;
     }
+    remapStudioLayers([insertAt](int i) { return i >= int(insertAt) ? i + 1 : i; });
     emitChainChanged();
     if (!impl_->validation.accepted) {
         emit notice(uiText(impl_->validation.message), true);
@@ -1156,6 +1184,7 @@ int QmlPlayerBridge::duplicateNrLayer(int index){
         impl_->selectedColour=colourSelected;
         impl_->revalidate();emit notice(uiText(error),true);return -1;
     }
+    remapStudioLayers([index](int i) { return i > index ? i + 1 : i; });
     emitChainChanged();emit settingsChanged();return index+1;
 }
 
@@ -1186,6 +1215,7 @@ bool QmlPlayerBridge::removeEffect(int index) {
         impl_->selectedColour=colourSelected;
         impl_->revalidate();emit notice(uiText(error),true);return false;
     }
+    remapStudioLayers([index](int i) { return i == index ? -1 : i > index ? i - 1 : i; });
     emitChainChanged();
     emit settingsChanged();
     return true;
@@ -1227,6 +1257,7 @@ bool QmlPlayerBridge::moveEffect(int from, int to) {
     };
     impl_->selectedNr=remap(impl_->selectedNr);
     impl_->selectedColour=remap(impl_->selectedColour);
+    remapStudioLayers(remap);
     emitChainChanged();
     emit settingsChanged();
     return true;
@@ -1364,10 +1395,118 @@ QVariantMap QmlPlayerBridge::effectDescriptor(const QString& type) const {
 }
 
 // --- presets ----------------------------------------------------------------
+// List-mode indices are positional. Only carry references for surviving layers,
+// and only after the engine has accepted the structural change.
+void QmlPlayerBridge::remapStudioLayers(const std::function<int(int)>& remap) {
+    if (!impl_->studioEnabled || impl_->chain.mode != engine::ChainMode::List) return;
+    auto& ref = impl_->studioReferences[size_t(impl_->studioComparison.active())];
+    if (ref.isEmpty()) return;
+    for (const auto& key : {QStringLiteral("colors"), QStringLiteral("nr"), QStringLiteral("beauty")}) {
+        if (!ref.contains(key)) continue;
+        QVariantList layers;
+        for (const auto& item : ref.value(key).toList()) {
+            auto layer = item.toMap();
+            const int index = remap(layer.value("index").toInt());
+            if (index < 0) continue;
+            layer["index"] = index;
+            layers.append(layer);
+        }
+        ref[key] = layers;
+    }
+    emit studioStateChanged();
+}
+
+QVariantMap QmlPlayerBridge::studioReference(const QString& name, uint32_t contents,
+                                           const engine::PresetEntry* source) const {
+    QVariantMap ref{{"name", name}, {"contents", int(contents)}};
+    if (source) ref["libraryPreset"] = true;
+    if (contents & engine::presetContentMask(engine::PresetContent::Chain)) {
+        ref["nr"] = nrLayers();
+        ref["videoHdr"] = videoHdrParams();
+        ref["denoise"] = videoDenoiseParams();
+        ref["aa"] = antiAliasParams();
+        ref["beauty"] = beautyLayers();
+        ref["detection"] = beautyDetection();
+        if (source && source->globals) {
+            ref["srPrescale"] = srPrescale();
+            ref["fsrSrSharpness"] = fsrSrSharpness();
+            ref["curve"] = hdrCurveParams();
+            ref["curveStrength"] = hdrCurveStrength();
+            ref["dials"] = hdrDials();
+            if (source->tuning || source->globals->vsrStrength != 100 || source->globals->nisSharpness != 25) {
+                ref["vsrStrength"] = vsrStrength();
+                ref["nisSharpness"] = nisSharpness();
+            }
+        }
+        ref["nrHoldStrength"] = nrHoldStrength();
+        ref["nrHoldTolerance"] = nrHoldTolerance();
+    }
+    if (contents & engine::presetContentMask(engine::PresetContent::Audio))
+        ref["offset"] = audioOffsetMs();
+    if (contents & engine::presetContentMask(engine::PresetContent::Color)) {
+        QVariantList colors;
+        for (uint32_t i = 0; i < impl_->chain.nodeCount; ++i)
+            if (impl_->chain.nodes[i].type == engine::EffectType::Color)
+                colors.append(colourStateAt(int(i)));
+        ref["colors"] = colors;
+    }
+    return ref;
+}
+
+QVariantMap QmlPlayerBridge::studioState() const {
+    const int active = impl_->studioComparison.active();
+    const auto& refs = impl_->studioReferences;
+    return {{"active", active}, {"a", refs[0].value("name", QStringLiteral("Current"))},
+            {"b", refs[1].value("name", QString())}, {"reference", refs[size_t(active)]}};
+}
+
+void QmlPlayerBridge::clearStudioComparison(bool keepActivePreset) {
+    if (!impl_->studioEnabled) return;
+    const auto active = impl_->studioReferences[size_t(impl_->studioComparison.active())];
+    impl_->studioComparison.clear();
+    impl_->studioReferences = {};
+    if (keepActivePreset && active.value("libraryPreset").toBool())
+        impl_->studioReferences[0] = active;
+    emit studioStateChanged();
+}
+
+bool QmlPlayerBridge::studioSelect(int side, int presetIndex, const QString& expectedName) {
+    if (!impl_->studioEnabled || impl_->chain.mode != engine::ChainMode::List ||
+        !chainValid() || presetIndex < -1 || side < 0 || side > 1) return false;
+    const engine::PresetEntry* replacement = nullptr;
+    if (presetIndex >= 0) {
+        const auto& entries = impl_->facade.presets().entries();
+        if (size_t(presetIndex) >= entries.size() ||
+            utf8Of(entries[size_t(presetIndex)].name) != expectedName) return false;
+        replacement = &entries[size_t(presetIndex)];
+    }
+    const int outgoing = impl_->studioComparison.active();
+    QVariantMap initial;
+    if (!impl_->studioComparison.select(side, replacement,
+            [&](auto& picture) {
+                fillPreset(picture, false);
+                if (impl_->studioReferences[size_t(outgoing)].isEmpty())
+                    initial = studioReference(QStringLiteral("Current"), picture.contents, &picture);
+            },
+            [this](const auto& picture) { return applyPresetEntry(picture, true); })) return false;
+    if (!initial.isEmpty()) impl_->studioReferences[size_t(outgoing)] = initial;
+    if (replacement) {
+        const auto* picture = impl_->studioComparison.saved(side);
+        impl_->studioReferences[size_t(side)] = studioReference(expectedName, picture->contents, picture);
+    }
+    emit studioStateChanged();
+    emit settingsChanged();
+    emitChainChanged();
+    return true;
+}
+
 bool QmlPlayerBridge::applyPresetIndex(int index) {
     if (index < 0 || size_t(index) >= impl_->facade.presets().entries().size()) return false;
+    return applyPresetEntry(impl_->facade.presets().entries()[size_t(index)], false);
+}
+
+bool QmlPlayerBridge::applyPresetEntry(const engine::PresetEntry& entry, bool preview) {
     const auto mode = impl_->chain.mode;
-    const auto& entry = impl_->facade.presets().entries()[size_t(index)];
     if (entry.kind != mode) { emit notice(tr("请先切换到预设对应的编辑模式"), true); return false; }
     const auto previous = impl_->facade.pendingSettings();
     const auto oldGlobals = impl_->draftGlobals;
@@ -1400,6 +1539,10 @@ bool QmlPlayerBridge::applyPresetIndex(int index) {
             engine::fromChain(candidate, settings);
     }
     if (!validation.accepted) { emit notice(uiText(validation.message), true); return false; }
+    if (preview) {
+        settings.audioSync = previous.audioSync;
+        settings.audioOffsetMs = previous.audioOffsetMs;
+    }
     if (vfgPerfOptimizedLocked()) {
         settings.vfgPerfOptimized = true;
         nextGlobals.vfgPerfOptimized = true;
@@ -1442,6 +1585,7 @@ bool QmlPlayerBridge::applyPresetIndex(int index) {
     }
     impl_->selectedNr = selectedNr;
     impl_->selectedColour = selectedColour;
+    if (preview) return true;
     impl_->lastAppliedPresetName=entry.name;
     impl_->rememberPresetPreferences(entry, this->settings(), clearSmooth);
     if (!impl_->restoringSourcePreset && impl_->prefBool("sourcePresetMemory", false)) {
@@ -1452,6 +1596,13 @@ bool QmlPlayerBridge::applyPresetIndex(int index) {
             impl_->prefs[QStringLiteral("sourcePresets")] = map;
             impl_->prefsSaveTimer->start();
         }
+    }
+    if (impl_->studioEnabled) {
+        impl_->studioComparison.clear();
+        impl_->studioReferences = {};
+        if (mode == engine::ChainMode::List)
+            impl_->studioReferences[0] = studioReference(utf8Of(entry.name), entry.contents, &entry);
+        emit studioStateChanged();
     }
     emit settingsChanged();
     emitChainChanged();
@@ -1488,9 +1639,21 @@ bool QmlPlayerBridge::applyScenarioPreset(const QString& id) {
         if (capOk("nr4")) return engine::NrRuntime::LmxxfAmd;
         return std::nullopt;
     };
-    const uint32_t bestSr = capOk("sr") && primaryGpuVendor() == 0x10de
-        ? engine::kDefaultVideoSrQuality
-        : engine::kVideoSrFsr;
+    const auto srOk = [&](uint32_t q) {
+        return caps.value("sr" + QString::number(q)).toMap().value(QStringLiteral("available")).toBool();
+    };
+    const auto bestSr = [&]() -> std::optional<uint32_t> {
+        const auto gpu = effectGpu();
+        if (gpu.vendor == 0x10de && gpu.rtx && srOk(engine::kDefaultVideoSrQuality))
+            return engine::kDefaultVideoSrQuality;
+        const engine::VideoSrAvailability srAvail{
+            srOk(engine::kDefaultVideoSrQuality), srOk(engine::kVideoSrFsr),
+            srOk(engine::kVideoSrNis), srOk(engine::kVideoSrAmf10),
+            srOk(engine::kVideoSrXess), srOk(engine::kVideoSrFsr4), srOk(0)};
+        const uint32_t picked = engine::restoredVideoSrQuality(
+            engine::kDefaultVideoSrQuality, false, srAvail, gpu.vendor, gpu.rtx);
+        return srOk(picked) ? std::optional<uint32_t>(picked) : std::nullopt;
+    }();
     const auto previous = impl_->facade.pendingSettings();
     auto s = previous;
     s.nr = false; s.sr = false; s.multiplier = 1;
@@ -1499,7 +1662,7 @@ bool QmlPlayerBridge::applyScenarioPreset(const QString& id) {
     s.nrLayerCount = 0; s.nrHoldStrength = 0.0f; s.nrReuse = engine::NrReuseMode::Off;
     s.lowLatency = false; s.smartSr = false; s.dualSrEnabled = false;
     s.srTarget = pipeline::SrTarget::Uhd4K;
-    s.videoSrQuality = bestSr;
+    if (bestSr) s.videoSrQuality = *bestSr;
     s.hudProtect = engine::HudProtectMode::Off;
     s.content = engine::ContentRate::Transport;
 
@@ -1522,7 +1685,7 @@ bool QmlPlayerBridge::applyScenarioPreset(const QString& id) {
         }
     } else if (id == QLatin1String("consoleRemaster")) {
         title = tr("主机高清重制");
-        s.sr = capOk("sr");
+        s.sr = bestSr.has_value();
         if (const auto nr = bestNr()) { s.nr = true; s.nrRuntime = *nr; nrPerf = true; }
         if (const auto fg = bestFg()) {
             s.frameGenerationBackend = *fg;
@@ -1531,16 +1694,16 @@ bool QmlPlayerBridge::applyScenarioPreset(const QString& id) {
         }
     } else if (id == QLatin1String("cinema")) {
         title = tr("电影 / 番剧质感增强");
-        s.sr = capOk("sr");
+        s.sr = bestSr.has_value();
         if (const auto nr = bestNr()) { s.nr = true; s.nrRuntime = *nr; nrPerf = false; nrFlicker = engine::NrAntiFlicker::Flow; }
     } else if (id == QLatin1String("esports")) {
         title = tr("低延迟竞技采集");
-        s.sr = capOk("sr");
+        s.sr = bestSr.has_value();
         s.lowLatency = true;
         wantLowQueue = true;
     } else if (id == QLatin1String("efficient")) {
         title = tr("中端显卡 / 笔记本省性能");
-        s.sr = capOk("sr");
+        s.sr = bestSr.has_value();
         s.srTarget = pipeline::SrTarget::Qhd;
         if (const auto nr = bestNr()) { s.nr = true; s.nrRuntime = *nr; nrPerf = true; }
         if (const auto fg = bestFg()) {
@@ -1597,6 +1760,12 @@ bool QmlPlayerBridge::applyScenarioPreset(const QString& id) {
     impl_->prefsSaveTimer->start();
     emit settingsChanged();
     emitChainChanged();
+    if (impl_->studioEnabled) {
+        impl_->studioComparison.clear();
+        impl_->studioReferences = {};
+        impl_->studioReferences[0] = studioReference(title, StudioComparison::pictureMask);
+        emit studioStateChanged();
+    }
     emit notice(tr("已应用方案「%1」").arg(title), false);
     return true;
 }
@@ -1636,16 +1805,17 @@ bool QmlPlayerBridge::savePresetAs(const QString& name, int contentsMask, bool n
     }
     engine::PresetEntry entry;
     entry.name = wideOf(name);
-    entry.kind = nodeMode ? engine::ChainMode::Node : engine::ChainMode::List;
     entry.contents = uint32_t(contentsMask);
-    entry.chain = impl_->chain;
-    entry.globals=engine::ChainGlobalSettings::capture(impl_->facade.pendingSettings());
-    entry.color = impl_->facade.pendingSettings().color;
-    entry.fg.multiplier = impl_->facade.pendingSettings().multiplier;
-    entry.fg.backend = impl_->facade.pendingSettings().frameGenerationBackend;
-    entry.fg.vfgQuality = impl_->facade.pendingSettings().vfgQuality;
-    entry.audioSync = impl_->facade.pendingSettings().audioSync;
-    entry.audioOffsetMs = impl_->facade.pendingSettings().audioOffsetMs;
+    fillPreset(entry, nodeMode);
+    const bool ok = impl_->facade.savePreset(entry, false);
+    if (ok) emit presetsChanged();
+    else emit notice(tr("保存预设失败: %1").arg(uiText(impl_->facade.error())), true);
+    return ok;
+}
+
+void QmlPlayerBridge::fillPreset(engine::PresetEntry& entry, bool nodeMode) const {
+    entry.kind = nodeMode ? engine::ChainMode::Node : engine::ChainMode::List;
+    StudioComparison::captureFields(entry, impl_->chain, settings());
     if (nodeMode) {
         entry.nodeConfiguration = impl_->currentSession().configurations[1];
         entry.chain = entry.nodeConfiguration->chain;
@@ -1657,24 +1827,23 @@ bool QmlPlayerBridge::savePresetAs(const QString& name, int contentsMask, bool n
         entry.fg.vfgQuality = impl_->draftGlobals.vfgQuality;
         entry.globals=impl_->draftGlobals;
     }
-    entry.flow = engine::PresetFlowSettings::capture(settings());
-    if (entry.contents & (engine::presetContentMask(engine::PresetContent::Chain) |
-                          engine::presetContentMask(engine::PresetContent::FrameGeneration) |
-                          engine::presetContentMask(engine::PresetContent::Flow)))
-        entry.tuning = engine::PresetTuning::capture(settings());
-    const bool ok = impl_->facade.savePreset(entry, false);
-    if (ok) emit presetsChanged();
-    else emit notice(tr("保存预设失败: %1").arg(uiText(impl_->facade.error())), true);
-    return ok;
 }
 
 bool QmlPlayerBridge::deletePreset(int index) {
     if (index < 0 || size_t(index) >= impl_->facade.presets().entries().size()) return false;
     const auto& entry = impl_->facade.presets().entries()[size_t(index)];
     if (entry.builtin) { emit notice(tr("内置预设不能删除，可以另存一份"), true); return false; }
-    const bool selected = impl_->exportPresetName == entry.name;
+    const auto removed = entry.name;
+    const bool selected = impl_->exportPresetName == removed;
     const bool ok = impl_->facade.presets().erase(size_t(index));
     if (ok) {
+        if (impl_->lastAppliedPresetName == removed) impl_->lastAppliedPresetName.clear();
+        if (impl_->studioEnabled) {
+            for (auto& ref : impl_->studioReferences)
+                if (ref.value("libraryPreset").toBool() && ref.value("name").toString() == utf8Of(removed))
+                    ref.clear();
+            emit studioStateChanged();
+        }
         if (selected) { impl_->exportPresetName.clear(); emit exportChanged(); }
         emit presetsChanged();
     }
@@ -1683,9 +1852,17 @@ bool QmlPlayerBridge::deletePreset(int index) {
 
 bool QmlPlayerBridge::renamePreset(int index, const QString& name) {
     if (index < 0 || size_t(index) >= impl_->facade.presets().entries().size()) return false;
-    const bool selected = impl_->exportPresetName == impl_->facade.presets().entries()[size_t(index)].name;
+    const auto original = impl_->facade.presets().entries()[size_t(index)].name;
+    const bool selected = impl_->exportPresetName == original;
     const bool ok = impl_->facade.presets().rename(size_t(index), wideOf(name));
     if (ok) {
+        if (impl_->lastAppliedPresetName == original) impl_->lastAppliedPresetName = wideOf(name);
+        if (impl_->studioEnabled) {
+            for (auto& ref : impl_->studioReferences)
+                if (ref.value("libraryPreset").toBool() && ref.value("name").toString() == utf8Of(original))
+                    ref["name"] = name;
+            emit studioStateChanged();
+        }
         if (selected) { impl_->exportPresetName = wideOf(name); emit exportChanged(); }
         emit presetsChanged();
     }

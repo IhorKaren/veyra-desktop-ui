@@ -14,7 +14,12 @@ ColumnLayout {
     // The draft owns the points during a drag; otherwise the model does.
     property var draft: null
     readonly property var points: draft || modelPoints
-    readonly property color channelColor: ["#E7E7EA","#FF5A5A","#4CD964","#4F8BFF"][channel]
+    readonly property color channelColor: [Theme.studio ? Theme.t1 : "#E7E7EA","#FF5A5A","#4CD964","#4F8BFF"][channel]
+    readonly property color plotFill: Theme.studio ? Theme.controlFill : "#17191E"
+    readonly property color gridColor: Theme.studio ? Theme.stroke2 : "#30343C"
+    readonly property color guideColor: Theme.studio ? Theme.t3 : "#545966"
+    onPlotFillChanged: graph.requestPaint()
+    onChannelColorChanged: graph.requestPaint()
     readonly property int maxPoints: 8
     signal edited(int channel, var points)
     spacing: 8
@@ -60,7 +65,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(width, 240)
-        color: "#17191E"; radius: 8; border.color: Theme.stroke
+        color: root.plotFill; radius: Theme.studio ? Theme.rCtl : 8; border.color: Theme.stroke
         Canvas {
             id: graph
             objectName: "colour-curve-canvas"
@@ -73,12 +78,12 @@ ColumnLayout {
             onActiveChanged: requestPaint()
             onPaint: {
                 const c = getContext("2d"); c.reset()
-                c.strokeStyle = "#30343C"; c.lineWidth = 1
+                c.strokeStyle = root.gridColor; c.lineWidth = 1
                 for (let i = 0; i <= 4; ++i) {
                     c.beginPath(); c.moveTo(width * i / 4, 0); c.lineTo(width * i / 4, height); c.stroke()
                     c.beginPath(); c.moveTo(0, height * i / 4); c.lineTo(width, height * i / 4); c.stroke()
                 }
-                c.strokeStyle = "#545966"; c.beginPath(); c.moveTo(0, height); c.lineTo(width, 0); c.stroke()
+                c.strokeStyle = root.guideColor; c.beginPath(); c.moveTo(0, height); c.lineTo(width, 0); c.stroke()
                 c.strokeStyle = root.channelColor; c.lineWidth = 2; c.beginPath()
                 const values = root.draft ? null : root.samples[root.channel]
                 if (values && values.length > 1) {
@@ -97,7 +102,7 @@ ColumnLayout {
                 for (let i = 0; i < root.points.length; ++i) {
                     const p = root.points[i], big = i === active || i === hover
                     c.beginPath(); c.arc(p.x * width, (1 - p.y) * height, big ? 7 : 5.5, 0, Math.PI * 2)
-                    c.fillStyle = i === active ? root.channelColor : "#17191E"; c.fill()
+                    c.fillStyle = i === active ? root.channelColor : root.plotFill; c.fill()
                     c.lineWidth = 2; c.strokeStyle = root.channelColor; c.stroke()
                 }
             }
@@ -184,7 +189,7 @@ ColumnLayout {
         }
     }
     RowLayout {
-        Text { Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; text: qsTr("单击曲线加点并拖动 · 右键删点 · 最多 8 点"); color: Theme.t3; font.pixelSize: 11 }
+        Text { Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; text: qsTr("单击曲线加点并拖动 · 右键删点 · 最多 8 点"); color: Theme.t3; font.family: Theme.fontUi; font.pixelSize: 11 }
         VButton { text: qsTr("还原通道"); ghost: true; onClicked: root.edited(root.channel, [{x:0,y:0},{x:1,y:1}]) }
     }
 }

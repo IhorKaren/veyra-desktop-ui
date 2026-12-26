@@ -108,14 +108,14 @@ DialogLayer {
             delegate: Rectangle {
                 required property var modelData
                 Layout.fillWidth: true
-                implicitHeight: 34
-                radius: 8
+                implicitHeight: Theme.studio ? 28 : 34
+                radius: Theme.studio ? Theme.rCtl : 8
                 color: Theme.tint(0.03)
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
-                    spacing: 10
+                    spacing: Theme.studio ? 6 : 10
                     Rectangle {
                         implicitWidth: 7; implicitHeight: 7; radius: 3.5
                         color: modelData.enabled ? Theme.ok : Theme.tint(0.25)

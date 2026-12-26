@@ -19,6 +19,7 @@ VPage {
     property real topChromeInset: 0
     dragStripHeight: 56 + root.topChromeInset
 
+    readonly property bool iconRail: Theme.studio && width < 840
     property string section: "look"
     property bool hdrAdvancedExpanded: false
     // The shortcut row waiting for a new key ("" = none).
@@ -26,17 +27,18 @@ VPage {
     onSectionChanged: {
         capturingKey = ""
         if (settingsBodyScroll) settingsBodyScroll.contentY = settingsBodyScroll.originY
+        if (section === "online" && typeof veyra.refreshOnlineResolverTools === "function") veyra.refreshOnlineResolverTools()
         if (section === "ps5") veyra.ps5Load()
         if (section === "xbox") veyra.xbox?.load()
         // M32: the section's groups redraw one after another (pages-b.js
         // render(true): 480 ms, i*40 ms, y 12).
         Qt.callLater(() => stagger(sectionColumns[section] || null))
     }
-    readonly property var sectionColumns: ({ look: secLook, window: secWindow, play: secPlay, record: secRecord, sub: secSub, gamesub: secGameSub, audio: secAudio, perf: secPerf, compat: secCompat, ps5: secPs5, xbox: secXbox, keys: secKeys, comp: secComp, about: secAbout, sponsor: secSponsor })
+    readonly property var sectionColumns: ({ look: secLook, window: secWindow, play: secPlay, online: secOnline, record: secRecord, sub: secSub, gamesub: secGameSub, audio: secAudio, perf: secPerf, compat: secCompat, ps5: secPs5, xbox: secXbox, keys: secKeys, comp: secComp, about: secAbout, sponsor: secSponsor })
     readonly property var portableUpdate: veyra.updates.portable
     Component { id: staggerComp; VRise.Stagger {} }
     function stagger(col) {
-        if (Theme.reduced || !col) return
+        if (Theme.studio || Theme.reduced || !col) return
         let i = 0
         for (let k = 0; k < col.children.length; ++k) {
             const c = col.children[k]
@@ -50,12 +52,13 @@ VPage {
         { id: "look",   label: qsTr("外观"), icon: "palette" },
         { id: "window", label: qsTr("启动与窗口"), icon: "appwin" },
         { id: "play",   label: qsTr("播放与解码"), icon: "play" },
+        { id: "online", label: qsTr("在线视频平台"), icon: "globe" },
         { id: "record", label: qsTr("录制与摄像机"), icon: "video" },
         { id: "sub",    label: qsTr("字幕与翻译"), icon: "type" },
         { id: "gamesub", label: qsTr("游戏字幕增强"), icon: "cc" },
         { id: "audio",  label: qsTr("音频"), icon: "vol" },
         { id: "perf",   label: qsTr("性能与诊断"), icon: "gauge" },
-        { id: "compat", label: qsTr("兼容"), icon: "monitor" },
+        { id: "compat", label: Theme.studio ? "Compatibility" : qsTr("兼容"), icon: "monitor" },
         { id: "ps5",   label: qsTr("PS5 串流"), icon: "gamepad" },
         { id: "xbox",  label: qsTr("Xbox 串流"), icon: "gamepad" },
         { id: "keys",  label: qsTr("快捷键"), icon: "zap" },
@@ -69,22 +72,23 @@ VPage {
     Rectangle {
         id: navCard
         anchors.left: parent.left
-        anchors.leftMargin: 14
+        anchors.leftMargin: Theme.studio ? 0 : 14
         anchors.top: parent.top
-        anchors.topMargin: 14 + root.topChromeInset
+        anchors.topMargin: (Theme.studio ? 0 : 14) + root.topChromeInset
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 14
-        width: 220
-        radius: Theme.rCard
+        anchors.bottomMargin: Theme.studio ? 0 : 14
+        width: Theme.studio ? (root.iconRail ? 50 : 210) : 220
+        radius: Theme.studio ? 0 : Theme.rCard
         color: Theme.card
-        border.width: 1
+        border.width: Theme.studio ? 0 : 1
         border.color: Theme.stroke
+        Rectangle { visible: Theme.studio; anchors.right: parent.right; width: 1; height: parent.height; color: Theme.stroke2 }
 
         Flickable {
             id: navScroll
             objectName: "settings-navigation"
             anchors.fill: parent
-            anchors.margins: 10
+            anchors.margins: Theme.studio ? 5 : 10
             contentWidth: width
             contentHeight: navColumn.implicitHeight
             flickableDirection: Flickable.VerticalFlick
@@ -97,16 +101,37 @@ VPage {
             parent: navScroll.contentItem
             width: navScroll.width - (navScroll.contentHeight > navScroll.height ? 8 : 0)
             spacing: 2
-            VH2 { text: qsTr("设置"); Layout.margins: 8 }
-            Item { implicitHeight: 6 }
+            VH2 { visible: !root.iconRail; text: qsTr("设置"); Layout.margins: 8 }
+            Item { visible: !Theme.studio; implicitHeight: 6 }
             Repeater {
                 model: root.sections
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    implicitHeight: 36
-                    radius: 9
-                    color: root.section === modelData.id ? Theme.card3
+                    id: entry
+                    objectName: "settings-nav-" + modelData.id
+                    readonly property bool selected: root.section === modelData.id
+                    implicitHeight: Theme.studio ? 29 : 36
+                    radius: Theme.studio ? Theme.rCtl : 9
+                    activeFocusOnTab: Theme.studio
+                    Accessible.role: Accessible.PageTab
+                    Accessible.name: modelData.label
+                    Accessible.selected: selected
+                    Accessible.onPressAction: root.section = modelData.id
+                    Keys.onReturnPressed: root.section = modelData.id
+                    Keys.onSpacePressed: root.section = modelData.id
+                    function reveal() {
+                        if (!Theme.studio || typeof navScroll === "undefined" || !navScroll || !navScroll.visible) return
+                        const bottom = y + height
+                        if (y < navScroll.contentY) navScroll.contentY = y
+                        else if (bottom > navScroll.contentY + navScroll.height)
+                            navScroll.contentY = bottom - navScroll.height
+                    }
+                    onActiveFocusChanged: if (activeFocus) reveal()
+                    onSelectedChanged: if (selected) Qt.callLater(reveal)
+                    onYChanged: if (selected) Qt.callLater(reveal)
+                    VFocusRing { anchors.margins: 0; border.width: 1 }
+                    color: selected ? (Theme.studio ? Theme.accentSoft : Theme.card3)
                          : navHover.hovered ? Theme.tint(0.05) : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.d(200) } }
                     // .setnav button: icon, 10px, label.
@@ -124,17 +149,19 @@ VPage {
                         }
                         Text {
                             id: navLabel
+                            visible: !root.iconRail
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
                             elide: Text.ElideRight
                             text: modelData.label
-                            color: root.section === modelData.id ? Theme.t1 : Theme.t2
+                            color: entry.selected ? (Theme.studio ? Theme.accent : Theme.t1) : Theme.t2
                             font.family: Theme.fontUi
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.studio ? 12 : 13
                             font.weight: Font.Medium
                         }
                     }
-                    ToolTip.visible: navHover.hovered && navLabel.truncated
+                    StudioHint { hovered: navHover.hovered && (root.iconRail || navLabel.truncated); message: navLabel.text }
+                    ToolTip.visible: !Theme.studio && navHover.hovered && navLabel.truncated
                     ToolTip.text: navLabel.text
                     ToolTip.delay: 500
                     HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
@@ -148,21 +175,22 @@ VPage {
     Rectangle {
         id: bodyCard
         anchors.left: parent.left
-        anchors.leftMargin: 14 + 220 + 10
+        anchors.leftMargin: Theme.studio ? navCard.width : 14 + 220 + 10
         anchors.right: parent.right
-        anchors.rightMargin: 14
+        anchors.rightMargin: Theme.studio ? 0 : 14
         anchors.top: parent.top
-        anchors.topMargin: 14 + root.topChromeInset
+        anchors.topMargin: (Theme.studio ? 0 : 14) + root.topChromeInset
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 14
-        radius: Theme.rCard
-        color: Theme.card
-        border.width: 1
+        anchors.bottomMargin: Theme.studio ? 0 : 14
+        radius: Theme.studio ? 0 : Theme.rCard
+        color: Theme.studio ? Theme.editorFill : Theme.card
+        border.width: Theme.studio ? 0 : 1
         border.color: Theme.stroke
         clip: true
 
         Flickable {
             id: settingsBodyScroll
+            objectName: "settings-content"
             anchors.fill: parent
             contentHeight: body.implicitHeight + 44
             clip: true
@@ -170,17 +198,17 @@ VPage {
 
             ColumnLayout {
                 id: body
-                x: 26
-                y: 22
+                x: Theme.studio ? Math.max(18, Math.floor((settingsBodyScroll.width - width) / 2)) : 26
+                y: Theme.studio ? 14 : 22
                 // .setbody section { max-width: 720px }
-                width: Math.min(parent.width - 52, 720)
+                width: Theme.studio ? Math.min(960, settingsBodyScroll.width - 36) : Math.min(parent.width - 52, 720)
                 spacing: 12
 
                 // --- 外观 ---
                 ColumnLayout {
                     id: secLook
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "look"
                     VH1 { text: qsTr("外观") }
                     Text {
@@ -193,13 +221,14 @@ VPage {
                     }
                     Loader {
                         Layout.fillWidth: true
-                        active: !!root.fullscreenBackground && root.section === "look"
+                        active: !Theme.studio && !!root.fullscreenBackground && root.section === "look"
                         sourceComponent: Component {
                             PortraitBackgroundSettings { controller: root.fullscreenBackground }
                         }
                     }
                     VGroup {
                         // 经典 (default), 浅色 (light paper), or 日落 (dusk twilight).
+                        StudioSectionTitle { label: "Theme and colors"; glyph: "palette" }
                         VRow {
                             label: qsTr("界面配色")
                             hint: qsTr("经典：黑灰暗房配色（默认）；浅色：低眩光纸白配色；日落：深靛紫与日落渐变")
@@ -210,15 +239,17 @@ VPage {
                                     { id: "light", label: qsTr("浅色") },
                                     { id: "dusk", label: qsTr("日落") }
                                 ]
-                                current: (veyra.preferences.palette === "light" || veyra.preferences.palette === "dusk")
-                                         ? veyra.preferences.palette : "classic"
-                                onPicked: id => veyra.setPreference("palette", id)
+                                .concat(Theme.studio ? [{id:"system", label:"System"}] : [])
+                                current: (Theme.studio && veyra.preferences.studioPalette) || veyra.preferences.palette || "classic"
+                                onPicked: id => veyra.setPreference(Theme.studio ? "studioPalette" : "palette", id)
                             }
                         }
+                        StudioAppearance { visible: Theme.studio; player: veyra }
                         // Each palette has its own startup intro (ClassicIntro / LightIntro / DuskIntro).
+                        StudioSectionTitle { label: "Interaction and startup"; glyph: "appwin" }
                         VRow {
                             label: qsTr("启动动画")
-                            hint: qsTr("打开软件时播放对应配色的开启动画，单击或按任意键可跳过")
+                            hint: Theme.studio ? "Fade in the home screen. Click or press a key to skip." : qsTr("打开软件时播放对应配色的开启动画，单击或按任意键可跳过")
                             VSwitch {
                                 objectName: "set-intro"
                                 checked: veyra.preferences.introAnimation !== false
@@ -226,7 +257,7 @@ VPage {
                             }
                         }
                         VRow {
-                            label: qsTr("页面切换栏")
+                            label: Theme.studio ? "Cinema and fullscreen toolbar" : qsTr("页面切换栏")
                             hint: qsTr("平时隐藏；鼠标碰到窗口顶部时弹下来")
                             VSeg {
                                 objectName: "set-dock"
@@ -236,6 +267,7 @@ VPage {
                             }
                         }
                         VRow {
+                            visible: !Theme.studio
                             label: qsTr("强调色")
                             hint: qsTr("开关、进度、选中状态")
                             // .swatch: two colour dots, the chosen one ringed and 1.12x.
@@ -245,13 +277,14 @@ VPage {
                                 Repeater {
                                     model: [{ id: "orange", c: "#FF8A3D", lightC: "#E56717", tip: qsTr("橙色"), lightTip: qsTr("琥珀橙"), duskTip: qsTr("日落渐变") },
                                             { id: "white", c: "#F3F3F5", lightC: "#1A1E28", tip: qsTr("白色光晕"), lightTip: qsTr("石墨黑"), duskTip: qsTr("白色光晕") }]
+                                           .concat(Theme.studio ? [{ id: "mint", c: "#68d4ba", lightC: "#087968", tip: "Mint", lightTip: "Mint", duskTip: "Mint" }] : [])
                                     delegate: Rectangle {
                                         id: swatch
                                         required property var modelData
-                                        readonly property bool on: (veyra.preferences.accent || "orange") === modelData.id
-                                        objectName: "set-accent-" + modelData.id
-                                        width: 24; height: 24; radius: 12
-                                        color: Theme.dusk ? "#FFF6FB" : Theme.light ? modelData.lightC : modelData.c
+                                        readonly property bool on: Theme.accentName === modelData.id
+                                        objectName: Theme.studio ? "" : "set-accent-" + modelData.id
+                                        width: Theme.studio ? 18 : 24; height: width; radius: Theme.studio ? 4 : 12
+                                        color: Theme.dusk && modelData.id !== "mint" ? "#FFF6FB" : Theme.light ? modelData.lightC : modelData.c
                                         gradient: Theme.dusk && modelData.id === "orange" ? sunset : undefined
                                         Gradient {
                                             id: sunset
@@ -261,10 +294,10 @@ VPage {
                                         }
                                         border.width: 2
                                         border.color: on ? (Theme.light ? Theme.accent : "#FFFFFF") : (Theme.light ? Theme.stroke2 : "transparent")
-                                        scale: on ? 1.12 : 1
+                                        scale: !Theme.studio && on ? 1.12 : 1
                                         Behavior on scale { NumberAnimation { duration: Theme.d(400); easing.bezierCurve: Theme.spring } }
                                         HoverHandler { id: swHover; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler { onTapped: veyra.setPreference("accent", modelData.id) }
+                                        TapHandler { onTapped: veyra.setPreference(Theme.studio ? "studioAccent" : "accent", modelData.id) }
                                         ToolTip.visible: swHover.hovered
                                         ToolTip.text: Theme.dusk ? modelData.duskTip : Theme.light ? modelData.lightTip : modelData.tip
                                     }
@@ -291,7 +324,7 @@ VPage {
                         }
                         VRow {
                             label: qsTr("背景渐变强度")
-                            hint: Theme.dusk ? qsTr("日落天空的渐变强度，带抖动防色带")
+                            hint: Theme.studio ? "Background shading on the Home screen" : Theme.dusk ? qsTr("日落天空的渐变强度，带抖动防色带")
                                 : Theme.light ? qsTr("浅色纸白底上的柔和光影与抖动（防色带）")
                                 : qsTr("深黑底上的极轻渐变与抖动（防色带）")
                             VSeg {
@@ -301,6 +334,7 @@ VPage {
                                 onPicked: id => veyra.setPreference("backdrop", Number(id))
                             }
                         }
+                        StudioSectionTitle { label: "Scale and language"; glyph: "type" }
                         VRow {
                             label: qsTr("界面缩放")
                             hint: (veyra.preferences.uiScale || 0) !== veyra.uiScaleActive ? qsTr("重启后生效") : qsTr("自动 = 跟随 Windows 显示缩放")
@@ -330,12 +364,18 @@ VPage {
                                     { id: "de", label: "Deutsch" },
                                     { id: "pt-BR", label: "Português (Brasil)" },
                                     { id: "ru", label: "Русский" },
-                                    { id: "tr", label: "Türkçe" }
+                                    { id: "tr", label: "Türkçe" },
+                                    { id: "pl", label: "Polski" }
                                 ]
                                 value: (options.find(o => o.id === (veyra.preferences.language || "auto")) || options[0]).label
                                 onPicked: id => veyra.setPreference("language", id)
                             }
                         }
+                    }
+                    Loader {
+                        Layout.fillWidth: true
+                        active: Theme.studio && !!root.fullscreenBackground && root.section === "look"
+                        sourceComponent: PortraitBackgroundSettings { controller: root.fullscreenBackground }
                     }
                 }
 
@@ -343,7 +383,7 @@ VPage {
                 ColumnLayout {
                     id: secWindow
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "window"
                     VH1 { text: qsTr("启动与窗口") }
                     Text {
@@ -355,6 +395,7 @@ VPage {
                         wrapMode: Text.WordWrap
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Window behavior"; glyph: "appwin" }
                         VRow {
                             label: qsTr("打开时的默认页面")
                             hint: qsTr("首页 = 选择片源的页面（点顶部 Logo 也能回到这里）")
@@ -400,6 +441,7 @@ VPage {
                                 onPicked: id => veyra.setPreference("fullscreenDisplay", id)
                             }
                         }
+                        StudioSectionTitle { label: "Resume and startup"; glyph: "play" }
                         VRow {
                             label: qsTr("启动后自动继续上次内容")
                             hint: qsTr("视频恢复上次进度；采集卡沿用上次设备与设置")
@@ -444,7 +486,7 @@ VPage {
                 ColumnLayout {
                     id: secPlay
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "play"
                     VH1 { text: qsTr("播放与解码") }
                     Text {
@@ -456,6 +498,7 @@ VPage {
                         wrapMode: Text.WordWrap
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Playback and HDR"; glyph: "film" }
                         VRow {
                             label: qsTr("解码")
                             hint: (veyra.preferences.decode || "auto") === "hardware"
@@ -472,6 +515,21 @@ VPage {
                             label: qsTr("HDR 输出格式")
                             hint: qsTr("HDR10（推荐，兼容全部补帧）；高精度浮点仅用于无补帧精细调色，均需开启 Windows HDR")
                             VSeg { options: [{id:"0",label:"HDR10"},{id:"1",label:qsTr("高精度浮点")}]; current: String(veyra.hdrOutputMode); onPicked: id => veyra.hdrOutputMode = Number(id) }
+                        }
+                        VRow {
+                            label: qsTr("HDR 字幕 / HUD 亮度")
+                            hint: qsTr("调节 HDR 画面下字幕与 GameSub HUD 的参考白亮度（默认 203 nits，范围 100–500 nits；双击右侧数值可直接输入）")
+                            value: Math.round(hdrOverlayNitsSlider.displayedValue) + " nits"
+                            VSlider {
+                                id: hdrOverlayNitsSlider
+                                objectName: "set-hdr-overlay-nits"
+                                implicitWidth: 160
+                                from: 100; to: 500; stepSize: 1
+                                value: veyra.preferences.hdrOverlayNits !== undefined ? Number(veyra.preferences.hdrOverlayNits) : 203
+                                valueFromModel: true
+                                resettable: true; defaultValue: 203
+                                onMoved: nits => veyra.setPreference("hdrOverlayNits", Math.round(nits))
+                            }
                         }
                         VRow {
                             label: qsTr("HDR 亮度曲线与杜比视界")
@@ -506,6 +564,7 @@ VPage {
                             VSwitch { enabled: veyra.deinterlaceAvailable; checked: veyra.preferences.deinterlace !== false; onToggled: checked => veyra.setPreference("deinterlace",checked) }
                         }
                         // Network / server playback (#48). Read when a source opens.
+                        StudioSectionTitle { label: "Network playback"; glyph: "globe" }
                         VRow {
                             label: qsTr("网络缓冲")
                             hint: qsTr("网络地址、直播与服务器视频先攒一段再播放；服务器速度低于视频码率时暂停缓冲并说明原因，不会报错黑屏。下次打开网络视频生效")
@@ -552,6 +611,7 @@ VPage {
                                 onPicked: id => veyra.setPreference("networkCorrupt", id)
                             }
                         }
+                        StudioSectionTitle { label: "Screenshots"; glyph: "camera" }
                         VRow {
                             label: qsTr("HDR 截图格式")
                             hint: veyra.hdrScreenshotMode === "both"
@@ -586,11 +646,322 @@ VPage {
                     }
                 }
 
+                // --- 在线视频平台（B站 / YouTube / Twitch） ---
+                ColumnLayout {
+                    id: secOnline
+                    objectName: "sec-online"
+                    Layout.fillWidth: true
+                    spacing: 12
+                    visible: root.section === "online"
+                    readonly property var bili: veyra.bilibiliAuth || ({})
+                    readonly property var tools: veyra.onlineResolverTools || ({})
+                    VH1 { text: qsTr("在线视频平台（B站 / YouTube / Twitch）") }
+                    Text {
+                        text: qsTr("粘贴链接或通过浏览器插件一键发送到 Veyra，直接进入原生 D3D12 实时画质增强（NR / 超分 / 补帧 / HDR / 字幕 / 弹幕）。仅用于在线增强播放，不提供离线下载。")
+                        color: Theme.t2
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fsBody
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                    }
+
+                    VEyebrow { text: qsTr("B站（Bilibili）扫码登录") }
+                    VGroup {
+                        objectName: "online-bili-group"
+                        VRow {
+                            label: secOnline.bili.loggedIn
+                                ? qsTr("当前账号：%1").arg(secOnline.bili.username || secOnline.bili.uid || "")
+                                : qsTr("B站官方网页扫码登录")
+                            hint: secOnline.bili.loggedIn
+                                ? qsTr("登录凭据已通过 Windows DPAPI 本机加密存储，可解锁 1080P60 / 4K / HDR / 杜比视界直连增强。")
+                                : qsTr("未登录时 B站仅提供 480P 画质；使用哔哩哔哩手机端扫码可解锁高画质与大会员流。")
+                            RowLayout {
+                                spacing: 8
+                                VTag {
+                                    visible: !!secOnline.bili.isVip
+                                    kind: "acc"
+                                    text: secOnline.bili.vipLabel || qsTr("大会员")
+                                }
+                                VButton {
+                                    objectName: "online-bili-qr-start"
+                                    visible: !secOnline.bili.loggedIn && !secOnline.bili.qrActive
+                                    primary: true
+                                    iconName: "scan"
+                                    text: qsTr("扫码登录")
+                                    onClicked: if (typeof veyra.startBilibiliQrLogin === "function") veyra.startBilibiliQrLogin()
+                                }
+                                VButton {
+                                    objectName: "online-bili-qr-cancel"
+                                    visible: !!secOnline.bili.qrActive
+                                    ghost: true
+                                    text: qsTr("取消扫码")
+                                    onClicked: if (typeof veyra.cancelBilibiliQrLogin === "function") veyra.cancelBilibiliQrLogin()
+                                }
+                                VButton {
+                                    objectName: "online-bili-logout"
+                                    visible: !!secOnline.bili.loggedIn
+                                    ghost: true
+                                    text: qsTr("退出登录")
+                                    onClicked: if (typeof veyra.logoutBilibili === "function") veyra.logoutBilibili()
+                                }
+                            }
+                        }
+                        RowLayout {
+                            visible: !!secOnline.bili.qrActive || !!(secOnline.bili.qrImage && secOnline.bili.qrImage.length > 0)
+                            Layout.fillWidth: true
+                            Layout.margins: 12
+                            spacing: 16
+                            Rectangle {
+                                implicitWidth: 164
+                                implicitHeight: 164
+                                radius: 10
+                                color: "#FFFFFF"
+                                border.width: 1
+                                border.color: Theme.stroke
+                                Image {
+                                    objectName: "online-bili-qr-image"
+                                    anchors.fill: parent
+                                    anchors.margins: 8
+                                    smooth: false
+                                    fillMode: Image.PreserveAspectFit
+                                    source: secOnline.bili.qrImage || ""
+                                }
+                                VSpinner {
+                                    anchors.centerIn: parent
+                                    visible: !(secOnline.bili.qrImage && secOnline.bili.qrImage.length > 0)
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Text {
+                                    objectName: "online-bili-qr-status"
+                                    Layout.fillWidth: true
+                                    text: secOnline.bili.qrMessage || qsTr("正在生成登录二维码…")
+                                    color: Theme.t1
+                                    font.family: Theme.fontUi
+                                    font.pixelSize: Theme.fsBody
+                                    font.weight: Font.Medium
+                                    wrapMode: Text.WordWrap
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: qsTr("打开手机哔哩哔哩 App 扫一扫确认登录。凭据仅保存在本机用户目录，不会上传第三方服务器。")
+                                    color: Theme.t3
+                                    font.family: Theme.fontUi
+                                    font.pixelSize: Theme.fsSmall
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+                    }
+
+                    VEyebrow { text: qsTr("YouTube / Twitch 解析组件"); Layout.topMargin: 4 }
+                    VGroup {
+                        objectName: "online-tools-group"
+                        VRow {
+                            label: qsTr("一键安装 / 更新组件")
+                            hint: secOnline.tools.busy
+                                ? (secOnline.tools.status || qsTr("正在下载安装…"))
+                                : (secOnline.tools.status || qsTr("自动安装 yt-dlp（目录版）+ Deno + Streamlink 便携版，支持国内镜像回退与 SHA-256 校验。"))
+                            RowLayout {
+                                spacing: 8
+                                VButton {
+                                    objectName: "online-tools-install"
+                                    primary: true
+                                    enabled: !secOnline.tools.busy
+                                    text: secOnline.tools.allReady ? qsTr("检查并更新组件") : qsTr("一键安装组件")
+                                    onClicked: if (typeof veyra.installOnlineResolverTools === "function") veyra.installOnlineResolverTools()
+                                }
+                                VButton {
+                                    objectName: "online-tools-cancel"
+                                    visible: !!secOnline.tools.busy
+                                    ghost: true
+                                    text: qsTr("取消")
+                                    onClicked: if (typeof veyra.cancelOnlineResolverInstall === "function") veyra.cancelOnlineResolverInstall()
+                                }
+                            }
+                        }
+                        VRow {
+                            label: "yt-dlp (onedir)"
+                            hint: secOnline.tools.ytdlpInstalled
+                                ? secOnline.tools.ytdlpPath
+                                : qsTr("未安装 · 用于 YouTube / Twitch 点播与字幕解析")
+                            RowLayout {
+                                spacing: 6
+                                VTag {
+                                    kind: secOnline.tools.ytdlpInstalled ? "ok" : ""
+                                    text: secOnline.tools.ytdlpInstalled ? qsTr("已就绪") : qsTr("未安装")
+                                }
+                                VButton {
+                                    ghost: true
+                                    text: qsTr("指定路径…")
+                                    onClicked: if (typeof veyra.chooseOnlineToolPath === "function") veyra.chooseOnlineToolPath("ytdlp")
+                                }
+                                VButton {
+                                    visible: !!(secOnline.tools.ytdlpCustom && secOnline.tools.ytdlpCustom.length > 0)
+                                    ghost: true
+                                    text: qsTr("清除")
+                                    onClicked: if (typeof veyra.clearOnlineToolPath === "function") veyra.clearOnlineToolPath("ytdlp")
+                                }
+                            }
+                        }
+                        VRow {
+                            label: "Deno"
+                            hint: secOnline.tools.denoInstalled
+                                ? secOnline.tools.denoPath
+                                : qsTr("未安装 · yt-dlp 解析 YouTube 签名所需的 JS 运行时")
+                            RowLayout {
+                                spacing: 6
+                                VTag {
+                                    kind: secOnline.tools.denoInstalled ? "ok" : ""
+                                    text: secOnline.tools.denoInstalled ? qsTr("已就绪") : qsTr("未安装")
+                                }
+                                VButton {
+                                    ghost: true
+                                    text: qsTr("指定路径…")
+                                    onClicked: if (typeof veyra.chooseOnlineToolPath === "function") veyra.chooseOnlineToolPath("deno")
+                                }
+                                VButton {
+                                    visible: !!(secOnline.tools.denoCustom && secOnline.tools.denoCustom.length > 0)
+                                    ghost: true
+                                    text: qsTr("清除")
+                                    onClicked: if (typeof veyra.clearOnlineToolPath === "function") veyra.clearOnlineToolPath("deno")
+                                }
+                            }
+                        }
+                        VRow {
+                            label: "Streamlink"
+                            hint: secOnline.tools.streamlinkInstalled
+                                ? secOnline.tools.streamlinkPath
+                                : qsTr("未安装 · 用于 Twitch 低延迟直播中继播放")
+                            RowLayout {
+                                spacing: 6
+                                VTag {
+                                    kind: secOnline.tools.streamlinkInstalled ? "ok" : ""
+                                    text: secOnline.tools.streamlinkInstalled ? qsTr("已就绪") : qsTr("未安装")
+                                }
+                                VButton {
+                                    ghost: true
+                                    text: qsTr("指定路径…")
+                                    onClicked: if (typeof veyra.chooseOnlineToolPath === "function") veyra.chooseOnlineToolPath("streamlink")
+                                }
+                                VButton {
+                                    visible: !!(secOnline.tools.streamlinkCustom && secOnline.tools.streamlinkCustom.length > 0)
+                                    ghost: true
+                                    text: qsTr("清除")
+                                    onClicked: if (typeof veyra.clearOnlineToolPath === "function") veyra.clearOnlineToolPath("streamlink")
+                                }
+                            }
+                        }
+                    }
+
+                    VEyebrow { text: qsTr("YouTube 身份验证（可选）"); Layout.topMargin: 4 }
+                    VGroup {
+                        objectName: "online-yt-auth-group"
+                        VRow {
+                            label: qsTr("验证方式")
+                            hint: qsTr("默认匿名解析，无需登录；如需播放会员/年龄限制内容，可选 Firefox 或手动导出的 Netscape cookies.txt。Chrome/Edge 因 Windows App-Bound Encryption 限制不支持直接读取 Cookie。")
+                            VSeg {
+                                objectName: "set-online-yt-auth"
+                                options: [
+                                    { id: "anonymous", label: qsTr("匿名（默认）") },
+                                    { id: "firefox", label: "Firefox" },
+                                    { id: "cookies_file", label: "cookies.txt" }
+                                ]
+                                current: veyra.preferences.onlineYtAuthMode || "anonymous"
+                                onPicked: id => veyra.setPreference("onlineYtAuthMode", id)
+                            }
+                        }
+                        VRow {
+                            visible: (veyra.preferences.onlineYtAuthMode || "anonymous") === "cookies_file"
+                            label: qsTr("Cookies 文件")
+                            hint: (veyra.preferences.onlineYtCookiesPath || "").length > 0
+                                ? veyra.preferences.onlineYtCookiesPath
+                                : qsTr("尚未选择 Netscape 格式 cookies.txt 文件")
+                            RowLayout {
+                                spacing: 6
+                                VButton {
+                                    text: qsTr("选择文件…")
+                                    onClicked: if (typeof veyra.chooseOnlineToolPath === "function") veyra.chooseOnlineToolPath("cookies")
+                                }
+                                VButton {
+                                    visible: (veyra.preferences.onlineYtCookiesPath || "").length > 0
+                                    ghost: true
+                                    text: qsTr("清除")
+                                    onClicked: if (typeof veyra.clearOnlineToolPath === "function") veyra.clearOnlineToolPath("cookies")
+                                }
+                            }
+                        }
+                        VRow {
+                            label: qsTr("高级 Extractor 参数")
+                            hint: qsTr("可选，透传给 yt-dlp 的 --extractor-args（例如自定义 PO Token）")
+                            DialogHost.VTextField {
+                                objectName: "set-online-yt-extractor-args"
+                                implicitWidth: 260
+                                placeholder: "youtube:po_token=…"
+                                text: veyra.preferences.onlineYtExtractorArgs || ""
+                                onEdited: veyra.setPreference("onlineYtExtractorArgs", text)
+                            }
+                        }
+                    }
+
+                    VEyebrow { text: qsTr("弹幕与实时聊天（后置 VFG 渲染）"); Layout.topMargin: 4 }
+                    VGroup {
+                        objectName: "online-danmaku-group"
+                        VRow {
+                            label: qsTr("显示弹幕与实时聊天")
+                            hint: qsTr("在补帧与增强之后直接通过 D3D12 合成，不影响补帧 1% Low 且支持 HDR 线性混合。")
+                            VSwitch {
+                                objectName: "set-danmaku-enabled"
+                                checked: veyra.danmakuEnabled !== false
+                                onToggled: v => veyra.danmakuEnabled = v
+                            }
+                        }
+                        VRow {
+                            label: qsTr("弹幕不透明度")
+                            value: Math.round(danmakuOpacitySlider.value) + "%"
+                            VSlider {
+                                id: danmakuOpacitySlider
+                                objectName: "set-danmaku-opacity"
+                                from: 20; to: 100; stepSize: 5
+                                value: Number(veyra.preferences.danmakuOpacity !== undefined ? veyra.preferences.danmakuOpacity : 85)
+                                onMoved: v => veyra.setPreference("danmakuOpacity", Math.round(v))
+                            }
+                        }
+                        VRow {
+                            label: qsTr("显示区域")
+                            hint: qsTr("控制滚动弹幕最多占用的屏幕高度比例")
+                            VSeg {
+                                objectName: "set-danmaku-area"
+                                options: [
+                                    { id: "25", label: qsTr("1/4 屏") },
+                                    { id: "50", label: qsTr("半屏") },
+                                    { id: "100", label: qsTr("全屏") }
+                                ]
+                                current: String(veyra.preferences.danmakuArea !== undefined ? veyra.preferences.danmakuArea : 50)
+                                onPicked: id => veyra.setPreference("danmakuArea", Number(id))
+                            }
+                        }
+                        VRow {
+                            label: qsTr("滚动速度")
+                            value: (Number(danmakuSpeedSlider.value) / 100).toFixed(1) + "×"
+                            VSlider {
+                                id: danmakuSpeedSlider
+                                objectName: "set-danmaku-speed"
+                                from: 70; to: 150; stepSize: 10
+                                value: Number(veyra.preferences.danmakuSpeed !== undefined ? veyra.preferences.danmakuSpeed : 100)
+                                onMoved: v => veyra.setPreference("danmakuSpeed", Math.round(v))
+                            }
+                        }
+                    }
+                }
+
                 // --- 录制与摄像机 ---
                 ColumnLayout {
                     id: secRecord
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "record"
                     VH1 { text: qsTr("录制、回放与虚拟摄像机") }
                     Text {
@@ -603,6 +974,7 @@ VPage {
                     }
                     VGroup {
                         objectName: "set-recording"
+                        StudioSectionTitle { label: "Recording"; glyph: "video" }
                         VRow {
                             visible: !!veyra.localCaptureControlAvailable
                             label: qsTr("允许本机控制录制和截图")
@@ -724,6 +1096,16 @@ VPage {
                                 onToggled: v => veyra.setPreference("recordGameSubHud", v)
                             }
                         }
+                        StudioSectionTitle { label: "Audio tracks"; glyph: "vol" }
+                        VRow {
+                            label: qsTr("全屏录制计时浮窗")
+                            hint: qsTr("全屏录制时显示可拖动的录制时长与暂停浮窗（不会录进视频）；拖动后会自动记住位置")
+                            VSwitch {
+                                objectName: "set-rec-timer-visible"
+                                checked: veyra.preferences.recordingTimerVisible !== false
+                                onToggled: v => veyra.setPreference("recordingTimerVisible", v)
+                            }
+                        }
                         VRow {
                             label: qsTr("录制声音")
                             hint: qsTr("录入所选音频输入，不受音量、静音和本机音频监听开关影响；采集卡需选择音频输入")
@@ -770,6 +1152,7 @@ VPage {
                     }
                     VGroup {
                         objectName: "set-virtual-camera-group"
+                        StudioSectionTitle { label: "Virtual camera"; glyph: "video" }
                         VRow {
                             label: qsTr("直播软件兼容组件")
                             hint: {
@@ -849,6 +1232,7 @@ VPage {
                     // Instant replay (#103): the last few seconds or minutes in memory.
                     VGroup {
                         objectName: "set-replay-group"
+                        StudioSectionTitle { label: "Instant replay"; glyph: "clock" }
                         VRow {
                             label: qsTr("即时回放")
                             hint: qsTr("在内存中保留最近一段画面和声音，按 %1 保存到录制保存位置；会多占用一路硬件编码").arg(veyra.shortcuts.replay || qsTr("快捷键"))
@@ -882,7 +1266,7 @@ VPage {
                 ColumnLayout {
                     id: secSub
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "sub"
                     VH1 { text: qsTr("字幕与实时翻译") }
                     Text {
@@ -934,7 +1318,7 @@ VPage {
                     id: secGameSub
                     objectName: "sec-gamesub"
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "gamesub"
                     readonly property bool radioEnabled: Number(veyra.preferences.gameSubRadioEnabled ?? 1) !== 0
                     readonly property bool npcEnabled: Number(veyra.preferences.gameSubNpcEnabled ?? 1) !== 0
@@ -1192,7 +1576,7 @@ VPage {
                 ColumnLayout {
                     id: secAudio
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "audio"
                     VH1 { text: qsTr("音频") }
                     Text {
@@ -1204,6 +1588,7 @@ VPage {
                         wrapMode: Text.WordWrap
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Synchronization"; glyph: "clock" }
                         VRow {
                             label: qsTr("声音同步")
                             hint: veyra.audioSyncMode === 0 ? (veyra.audioSyncLive ? qsTr("软件估算补偿 ") + veyra.audioCompensationMs.toFixed(0) + " ms" : qsTr("自动估算 · 采集卡 / PS5 实时输入时生效"))
@@ -1238,6 +1623,7 @@ VPage {
                         }
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Devices"; glyph: "vol" }
                         VRow {
                             label: qsTr("输出设备与下混")
                             hint: veyra.audioOutputStatus
@@ -1250,7 +1636,7 @@ VPage {
                 ColumnLayout {
                     id: secPerf
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "perf"
                     VH1 { text: qsTr("性能与诊断") }
                     Text {
@@ -1285,6 +1671,7 @@ VPage {
                         }
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Processing"; glyph: "cpu" }
                         VRow {
                             label: qsTr("GPU 优先级")
                             hint: veyra.gpuPriorityStatus + qsTr("。默认使用「实时」。自动模式在窗口使用「高」，全屏确认直出后可切到「实时」。")
@@ -1293,6 +1680,34 @@ VPage {
                                 options: [{ id: "auto", label: qsTr("自动") }, { id: "normal", label: qsTr("普通") }, { id: "high", label: qsTr("高") }, { id: "realtime", label: qsTr("实时") }]
                                 current: veyra.gpuPriorityMode
                                 onPicked: id => veyra.setPreference("gpuPriority", id)
+                            }
+                        }
+                        VRow {
+                            objectName: "set-nvidia-power-profile"
+                            label: qsTr("NVIDIA 最高性能电源配置")
+                            hintBelow: true
+                            hint: qsTr("非 G-SYNC 屏自动启用以防止 RTX 显卡补帧降频；G-SYNC 屏默认仅在开启可变刷新时启用，避免与桌面 G-SYNC 冲突导致黑屏或掉帧")
+                            VSeg {
+                                objectName: "set-nvidia-power-profile-mode"
+                                options: [
+                                    { id: "auto", label: qsTr("自动（推荐）") },
+                                    { id: "always", label: qsTr("始终启用") },
+                                    { id: "off", label: qsTr("关闭", "off") }
+                                ]
+                                current: veyra.nvidiaPowerProfileMode
+                                onPicked: id => veyra.setPreference("nvidiaPowerProfileMode", id)
+                            }
+                        }
+                        VRow {
+                            objectName: "set-nvidia-drs-restart"
+                            visible: veyra.nvidiaDrsRestartPending
+                            label: qsTr("NVIDIA 驱动配置已更新")
+                            hint: qsTr("配置已写入 NVIDIA 驱动，需重启 Veyra 生效")
+                            VButton {
+                                objectName: "set-nvidia-drs-restart-now"
+                                primary: true
+                                text: qsTr("立即重启")
+                                onClicked: veyra.restartApplication()
                             }
                         }
                         VRow {
@@ -1340,6 +1755,7 @@ VPage {
                                 onToggled: v => veyra.setPreference("prewarmNgxCore", v)
                             }
                         }
+                        StudioSectionTitle { label: "Monitoring"; glyph: "gauge" }
                         VRow {
                             label: qsTr("GPU 占用监控")
                             hint: qsTr("专业页「GPU 占用」只统计这一块显卡") + (veyra.gpuMonitorName ? qsTr("；当前：") + veyra.gpuMonitorName : "")
@@ -1396,9 +1812,9 @@ VPage {
                 ColumnLayout {
                     id: secCompat
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "compat"
-                    VH1 { text: qsTr("兼容") }
+                    VH1 { text: Theme.studio ? "Compatibility" : qsTr("兼容") }
                     Text {
                         text: qsTr("界面绘制、OBS、监控软件兼容需重启；HDR 补帧兼容可在播放中切换。")
                         color: Theme.t2
@@ -1591,7 +2007,7 @@ VPage {
                 ColumnLayout {
                     id: secPs5
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "ps5"
                     VH1 { text: qsTr("PS5 串流") }
                     Text {
@@ -1601,6 +2017,7 @@ VPage {
                         font.pixelSize: Theme.fsBody
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Connection"; glyph: "gamepad" }
                         VRow {
                             label: qsTr("已保存主机")
                             hint: (veyra.ps5.host || "").length > 0 ? veyra.ps5.host + (veyra.remotePlayState.length > 0 ? " · " + veyra.remotePlayState : "") : qsTr("还没有配对的主机")
@@ -1639,6 +2056,7 @@ VPage {
                                 onPicked: id => veyra.ps5Set("bitrate", Number(id))
                             }
                         }
+                        StudioSectionTitle { label: "PlayStation Network"; glyph: "key" }
                         VRow {
                             label: qsTr("PSN 账号")
                             hint: qsTr("按指南用索尼官方登录获取 Account ID，再到 PS5 串流窗口填写并配对。切勿向第三方网站提供 NPSSO。")
@@ -1653,7 +2071,7 @@ VPage {
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: psNote.implicitHeight + 20
-                        radius: 9
+                        radius: Theme.studio ? Theme.rCtl : 9
                         color: Qt.rgba(0.961, 0.784, 0.294, 0.06)
                         Text {
                             id: psNote
@@ -1671,12 +2089,13 @@ VPage {
                 ColumnLayout {
                     id: secXbox
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "xbox"
                     readonly property var model: veyra.xbox
                     readonly property var state: model ? model.state : ({})
                     VH1 { text: qsTr("Xbox 串流") }
                     VGroup {
+                        StudioSectionTitle { label: "Account and console"; glyph: "gamepad" }
                         VRow {
                             label: qsTr("账号")
                             hint: secXbox.state.signedIn ? qsTr("已登录") : qsTr("未登录")
@@ -1700,6 +2119,7 @@ VPage {
                             }
                         }
                         XboxResolutionRow { xboxModel: secXbox.model }
+                        StudioSectionTitle { label: "Decoding"; glyph: "film" }
                         VRow {
                             label: qsTr("软件视频解码")
                             hint: qsTr("兼容选项：画面出现持续花屏时尝试开启，断开后重新连接生效。可能增加 CPU 占用和延迟；超分和补帧仍使用 GPU。")
@@ -1726,7 +2146,7 @@ VPage {
                 ColumnLayout {
                     id: secKeys
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "keys"
                     VH1 { text: qsTr("快捷键") }
                     Text {
@@ -1745,6 +2165,7 @@ VPage {
                         font.pixelSize: Theme.fsBody
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Custom shortcuts"; glyph: "key" }
                         Repeater {
                             model: [
                                 { id: "playPause", a: qsTr("播放 / 暂停") },
@@ -1794,7 +2215,7 @@ VPage {
                                     readonly property bool capturing: root.capturingKey === keyRow.modelData.id
                                     implicitWidth: Math.max(64, keyText.implicitWidth + 20)
                                     implicitHeight: 26
-                                    radius: 7
+                                    radius: Theme.studio ? Theme.rCtl : 7
                                     color: capturing ? Theme.accentSoft : Theme.tint(0.06)
                                     border.width: 1
                                     border.color: capturing ? Theme.accent : Theme.stroke
@@ -1817,6 +2238,7 @@ VPage {
                         }
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Built-in shortcuts"; glyph: "zap" }
                         Repeater {
                             model: [
                                 { a: qsTr("全屏快速调参面板"), k: "Home" },
@@ -1874,7 +2296,7 @@ VPage {
                 ColumnLayout {
                     id: secComp
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "comp"
                     onVisibleChanged: if (visible) veyra.refreshComponentList()
                     VH1 { text: qsTr("组件与许可") }
@@ -1887,6 +2309,7 @@ VPage {
                         wrapMode: Text.WordWrap
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Installed components"; glyph: "box" }
                         // Reported by the engine's component state rather than a
                         // hand-written list that could drift from the package.
                         Repeater {
@@ -1933,7 +2356,7 @@ VPage {
                 ColumnLayout {
                     id: secAbout
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: Theme.studio ? 6 : 12
                     visible: root.section === "about"
                     RowLayout {
                         spacing: 18
@@ -1954,6 +2377,17 @@ VPage {
                         }
                     }
                     VGroup {
+                        StudioSectionTitle { label: "Studio updates"; glyph: "refresh" }
+                        VRow {
+                            visible: Theme.studio && !!root.portableUpdate.managed
+                            label: "Download updates automatically"
+                            hint: "Signed stable releases from IhorKaren/veyra-desktop-ui. You decide when to restart."
+                            VSwitch {
+                                objectName: "studio-auto-prepare"
+                                checked: veyra.preferences.studioAutoPrepare !== false
+                                onToggled: checked => veyra.setPreference("studioAutoPrepare", checked)
+                            }
+                        }
                         VRow {
                             label: qsTr("下载线路")
                             hint: qsTr("镜像失败时自动改用 GitHub 直连。")
@@ -2006,6 +2440,7 @@ VPage {
                                 }
                             }
                         }
+                        StudioSectionTitle { label: "Help and diagnostics"; glyph: "info" }
                         VRow {
                             label: qsTr("反馈问题")
                             hint: qsTr("打开 GitHub Issues，诊断信息已自动复制")
@@ -2063,7 +2498,7 @@ VPage {
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 220
-                        radius: 9
+                        radius: Theme.studio ? Theme.rCtl : 9
                         color: Theme.card2
                         clip: true
                         Flickable {

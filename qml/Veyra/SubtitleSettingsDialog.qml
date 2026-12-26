@@ -58,7 +58,7 @@ DialogLayer {
         Layout.fillWidth: true
         Layout.topMargin: 4
         implicitHeight: 180
-        radius: 10
+        radius: Theme.studio ? Theme.rCard : 10
         border.width: 1
         border.color: Theme.stroke
         clip: true
@@ -195,6 +195,7 @@ DialogLayer {
                 objectName: "subtitle-size"
                 implicitWidth: 170
                 from: 16; to: 56; value: subtitleDialog.pref("subtitleSize", 22)
+                wheelStep: 1
                 onMoved: veyra.setPreference("subtitleSize", Math.round(value))
             }
         }
@@ -250,6 +251,7 @@ DialogLayer {
             VSlider {
                 implicitWidth: 170
                 from: 1; to: 8; value: subtitleDialog.pref("subtitleLines", 2)
+                wheelStep: 1
                 onMoved: veyra.setPreference("subtitleLines", Math.round(value))
             }
         }

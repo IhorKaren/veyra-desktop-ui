@@ -18,9 +18,9 @@ Rectangle {
     property real motionDy: 0
     transform: Translate { y: group.motionDy }
     Layout.fillWidth: true
-    radius: 12
-    color: Theme.card2
-    border.width: 1
+    radius: Theme.studio ? 0 : 12
+    color: Theme.studio ? "transparent" : Theme.card2
+    border.width: Theme.studio ? 0 : 1
     border.color: Theme.stroke
     // Rows carry their own vertical padding. A note, button or plain layout at
     // either end of the card does not, and sat on its border (导出 音轨 card,
@@ -42,8 +42,8 @@ Rectangle {
         id: inner2
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
+        anchors.leftMargin: Theme.editorInset
+        anchors.rightMargin: Theme.editorInset
         anchors.top: parent.top
         anchors.topMargin: group.topPad
         spacing: 0

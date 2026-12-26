@@ -13,7 +13,7 @@ Rectangle {
     signal clicked()
     implicitWidth: pillRow.implicitWidth + 21
     implicitHeight: Theme.ctlHeight
-    radius: 999
+    radius: Theme.studio ? Theme.rCtl : 999
     color: hover.hovered ? Theme.tint(0.10) : Theme.tint(0.05)
     border.width: 1
     border.color: Theme.stroke2

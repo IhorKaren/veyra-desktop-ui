@@ -30,7 +30,7 @@ Item {
         result.push(token(rest))
         return result
     }
-    readonly property int padding: size === "s" ? 4 : 6
+    readonly property int padding: Theme.studio ? 4 : size === "s" ? 4 : 6
     readonly property real naturalWidth: {
         let result = Math.max(0, parts.length - 1) * caps.spacing
         for (const part of parts) result += partWidth(part)
@@ -108,7 +108,7 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     visible: !piece.separator && (!piece.empty || key.softwareRendering)
-                    radius: 5
+                    radius: Theme.studio ? 3 : 5
                     color: piece.empty ? "transparent" : Theme.card3
                     border.color: key.visualState === "recording" || key.activeFocus || hover.hovered ? Theme.accent
                         : key.visualState === "conflict" ? Theme.warn : piece.empty ? Theme.t3 : Theme.stroke2
@@ -123,7 +123,7 @@ Item {
                         strokeStyle: ShapePath.DashLine
                         dashPattern: [2, 2]
                         fillColor: "transparent"
-                        PathRectangle { x: 0.5; y: 0.5; width: Math.max(0, piece.width - 1); height: piece.height - 1; radius: 5 }
+                        PathRectangle { x: 0.5; y: 0.5; width: Math.max(0, piece.width - 1); height: piece.height - 1; radius: Theme.studio ? 3 : 5 }
                     }
                 }
                 Row {

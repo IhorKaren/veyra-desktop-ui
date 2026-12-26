@@ -18,6 +18,7 @@ VGroup {
         }
     }
 
+    StudioSectionTitle { label: "Fullscreen background"; glyph: "monitor" }
     VRow {
         label: panel.words.title
         hint: panel.controller.mode === "slideshow" ? panel.words.interval : ""
@@ -35,7 +36,7 @@ VGroup {
         label: panel.words.preview
         hint: panel.selectable ? panel.words.select : ""
         Row {
-            spacing: 16
+            spacing: Theme.studio ? 8 : 16
             Repeater {
                 model: 2
                 delegate: Column {
@@ -93,8 +94,8 @@ VGroup {
         value: Math.round(panel.controller.brightness) + "%"
         VSlider {
             objectName: "set-side-background-brightness"
-            width: 150
-            height: 30
+            implicitWidth: 150
+            implicitHeight: Theme.studio ? Theme.fieldHeight : 30
             from: 0
             to: 100
             stepSize: 1
@@ -112,7 +113,7 @@ VGroup {
         anchors.centerIn: parent
         width: Math.min(540, parent ? parent.width - 24 : 540)
         height: Math.min(428, parent ? parent.height - 24 : 428)
-        padding: 14
+        padding: Theme.studio ? Theme.dialogInset : 14
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside

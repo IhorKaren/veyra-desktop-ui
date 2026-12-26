@@ -28,11 +28,12 @@ Rectangle {
     property int fontSize: 0
     signal clicked()
 
-    implicitWidth: icon ? Theme.ctlHeight : (Math.min(label.implicitWidth, maxTextWidth > 0 ? maxTextWidth : label.implicitWidth)
-        + (iconName.length ? 25 : 0) + (trailingIcon.length ? 19 : 0) + 24)
+    readonly property int chromeWidth: (iconName.length ? (Theme.studio ? 18 : 25) : 0)
+        + (trailingIcon.length ? (Theme.studio ? 16 : 19) : 0) + (Theme.studio ? 16 : 24)
+    implicitWidth: icon ? Theme.ctlHeight : Math.min(label.implicitWidth, maxTextWidth > 0 ? maxTextWidth : label.implicitWidth) + chromeWidth
     implicitHeight: Theme.ctlHeight
     radius: Theme.rCtl
-    color: primary ? (enabled ? Theme.accent : Theme.card3)
+    color: primary ? (enabled ? (Theme.studio ? (hover.hovered ? Theme.accentGlow : Theme.accentSoft) : Theme.accent) : Theme.card3)
          : danger && hover.hovered ? Qt.rgba(Theme.err.r, Theme.err.g, Theme.err.b, 0.14)
          : ghost ? (hover.hovered ? Theme.tint(0.07) : "transparent")
          : (hover.hovered ? Theme.card3 : Theme.card2)
@@ -44,35 +45,36 @@ Rectangle {
     // .btn:active { transform: scale(.95) }
     // A disabled button reads as such while keeping disabled primary labels legible.
     opacity: enabled ? 1.0 : (primary ? 0.78 : 0.45)
-    scale: tap.pressed ? 0.95 : 1.0
+    scale: !Theme.studio && tap.pressed ? 0.95 : 1.0
     Behavior on scale { NumberAnimation { duration: Theme.d(400); easing.bezierCurve: Theme.spring } }
 
     // The dusk palette's sunset accent: a primary button is the gradient.
     VAccentFill {
         anchors.fill: parent
         radius: parent.radius
-        visible: btn.primary && btn.enabled && Theme.accentGradient
+        visible: !Theme.studio && btn.primary && btn.enabled && Theme.accentGradient
     }
 
     Row {
         id: content
         anchors.centerIn: parent
-        spacing: 7
+        spacing: Theme.studio ? 4 : 7
         VIcon {
             visible: btn.iconName.length > 0
             anchors.verticalCenter: parent.verticalCenter
             name: btn.iconName
+            size: Theme.studio ? 14 : 16
             color: label.color
         }
         Text {
             id: label
             visible: text.length > 0
             width: Math.max(0, Math.min(implicitWidth, btn.maxTextWidth > 0 ? btn.maxTextWidth : implicitWidth,
-                btn.width - 24 - (btn.iconName.length ? 25 : 0) - (btn.trailingIcon.length ? 19 : 0)))
+                btn.width - btn.chromeWidth))
             elide: Text.ElideMiddle
             anchors.verticalCenter: parent.verticalCenter
             text: btn.glyph.length > 0 ? btn.glyph + (btn.text.length > 0 ? "  " + btn.text : "") : btn.text
-            color: btn.primary ? (btn.enabled ? Theme.accentInk : Theme.t3)
+            color: btn.primary ? (btn.enabled ? (Theme.studio ? Theme.accent : Theme.accentInk) : Theme.t3)
                  : (btn.danger && hover.hovered ? Theme.err : (btn.ghost ? Theme.t2 : Theme.t1))
             font.family: Theme.fontUi
             font.pixelSize: btn.fontSize > 0 ? btn.fontSize : Theme.fsBody

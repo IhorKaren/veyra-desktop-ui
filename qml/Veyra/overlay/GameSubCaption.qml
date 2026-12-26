@@ -16,7 +16,8 @@ Item {
     property var layoutData: null // authoritative C++ projection, when supplied
     property rect topObstacle: Qt.rect(0, 0, 0, 0)
     // Match the font selected for the previous Windows subtitle edition.
-    property string uiFont: "Microsoft YaHei UI"
+    property bool studio: false
+    property string uiFont: studio ? "Segoe UI" : "Microsoft YaHei UI"
     focus: false
     activeFocusOnTab: false
     enabled: false
@@ -25,9 +26,9 @@ Item {
     readonly property string translation: caption ? String(caption.translation || "") : ""
     readonly property string primary: displayMode === 1 ? original : translation.trim() ? translation : original
     readonly property string secondary: displayMode === 2 && translation.trim() && original.trim() && original !== translation ? original : ""
-    readonly property string prefix: caption && caption.source === "radio" ? "电台："
-        : caption && caption.source === "podcast" ? "播客："
-        : caption && caption.source === "npc" ? "路人：" : ""
+    readonly property string prefix: caption && caption.source === "radio" ? (studio ? "Radio · " : "电台：")
+        : caption && caption.source === "podcast" ? (studio ? "Podcast · " : "播客：")
+        : caption && caption.source === "npc" ? (studio ? "NPC · " : "路人：") : ""
     readonly property rect baseBand: {
         if (layoutData != null) return layoutData.captionRect || Qt.rect(0, 0, 0, 0)
         const r = videoRect, top = r.y + r.height * .08

@@ -1,4 +1,17 @@
 module Veyra
+StudioIntro 1.0 StudioIntro.qml
+StudioTitleBar 1.0 StudioTitleBar.qml
+StudioCompare 1.0 StudioCompare.qml
+StudioReset 1.0 StudioReset.qml
+StudioHint 1.0 StudioHint.qml
+StudioParameterLabel 1.0 StudioParameterLabel.qml
+StudioAppearance 1.0 StudioAppearance.qml
+StudioEditorGrid 1.0 StudioEditorGrid.qml
+StudioSectionTitle 1.0 StudioSectionTitle.qml
+StudioLayout 1.0 StudioLayout.qml
+StudioButton 1.0 StudioButton.qml
+StudioStatus 1.0 StudioStatus.qml
+StudioWorkspace 1.0 StudioWorkspace.qml
 FullscreenBackground 1.0 FullscreenBackground.qml
 PortraitBackgroundSettings 1.0 PortraitBackgroundSettings.qml
 CaptureLegacyPicker 1.0 CaptureLegacyPicker.qml

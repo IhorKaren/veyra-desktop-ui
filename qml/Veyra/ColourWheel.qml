@@ -8,15 +8,20 @@ ColumnLayout {
     property real hue: 0
     property real saturation: 0
     property real luminance: 0
+    property var presetLuminance: undefined
     // 有些调用点只要色盘、自己提供另一个滑块（比如字幕底色用它配不透明度）。
     // Some callers want just the disc and supply their own slider (subtitle background).
     property bool showLuminanceSlider: true
     signal edited(real hue, real saturation, real luminance)
-    spacing: 6
-    Text { Layout.alignment:Qt.AlignHCenter; text:root.title; color:Theme.t2; font.pixelSize:12 }
+    spacing: Theme.studio ? 3 : 6
+    StudioParameterLabel {
+        Layout.alignment: Qt.AlignHCenter; text: root.title; color: Theme.t2
+        font.family: Theme.fontUi; font.pixelSize: Theme.studio ? 11 : 12
+        slider: root.showLuminanceSlider ? lum : null
+    }
     Item {
         Layout.alignment:Qt.AlignHCenter
-        Layout.preferredWidth:Math.min(root.width,132)
+        Layout.preferredWidth:Math.min(root.width, Theme.studio ? 116 : 132)
         Layout.preferredHeight:width
         Canvas {
             id: disc
@@ -78,6 +83,9 @@ ColumnLayout {
         }
     }
     VSlider {
+        id: lum
+        labelReset: true
+        presetValue: root.presetLuminance
         visible: root.showLuminanceSlider
         // 圆点在两端时圆心落在轨道端点上，不给余量就会被父容器边缘切掉一半。
         // The knob centre sits on the track end, so without room the edge clips it.
@@ -88,9 +96,25 @@ ColumnLayout {
         onMoved:value=>root.edited(root.hue,root.saturation,Math.round(value))
     }
     Text {
-        visible: root.showLuminanceSlider
+        visible: root.showLuminanceSlider && !Theme.studio
         Layout.alignment:Qt.AlignHCenter
         text:"H "+Math.round(root.hue)+"° · S "+Math.round(root.saturation)+" · L "+Math.round(root.luminance)
         color:Theme.t3;font.pixelSize:10
+    }
+    RowLayout {
+        visible: root.showLuminanceSlider && Theme.studio
+        Layout.alignment: Qt.AlignHCenter
+        spacing: 2
+        Text {
+            text: "H " + Math.round(root.hue) + "° · S " + Math.round(root.saturation) + " · L"
+            color: Theme.t3; font.pixelSize: 10
+        }
+        VSliderValue {
+            slider: lum
+            Layout.preferredWidth: 34
+            horizontalAlignment: Text.AlignLeft
+            text: String(Math.round(root.luminance))
+            pixelSize: 10
+        }
     }
 }

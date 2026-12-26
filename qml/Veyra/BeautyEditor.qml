@@ -46,6 +46,8 @@ ColumnLayout {
             resettable: true; defaultValue: row.defaultValue
             from: row.from; to: row.to; inputScale: 100
             value: editor.params[row.key] ?? row.defaultValue
+            presetValue: reference.beauty?.find(p => p.index === editor.params.index)?.[row.key]
+            wheelStep: row.step
             onMoved: value => editor.edited(row.key, Math.round(value / row.step) * row.step)
         }
     }
@@ -131,6 +133,8 @@ ColumnLayout {
                 resettable: true; defaultValue: 4
                 from: 0; to: 12
                 value: editor.params.radius ?? 4
+                presetValue: reference.beauty?.find(p => p.index === editor.params.index)?.radius
+                wheelStep: 0.5
                 onMoved: value => editor.edited("radius", Math.round(value * 2) / 2)
             }
         }
@@ -213,6 +217,7 @@ ColumnLayout {
                 resettable: true; defaultValue: 4
                 from: 1; to: 8; inputDecimals: 0
                 value: editor.detection.maxFaces ?? 4
+                presetValue: reference.detection?.maxFaces
                 onMoved: value => editor.detectionEdited("maxFaces", Math.round(value))
             }
         }
@@ -227,6 +232,7 @@ ColumnLayout {
                 resettable: true; defaultValue: 0.5
                 from: 0; to: 1; inputScale: 100
                 value: editor.detection.stability ?? 0.5
+                presetValue: reference.detection?.stability
                 onMoved: value => editor.detectionEdited("stability", Math.round(value * 100) / 100)
             }
         }

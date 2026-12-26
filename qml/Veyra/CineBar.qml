@@ -12,6 +12,7 @@ import QtQuick.Effects
 
 Rectangle {
     id: bar
+    readonly property string activePreset: Theme.presetLabel(veyra)
     signal requestPage(string page)
     signal requestDialog(string key)
     signal requestFullscreen()
@@ -31,11 +32,24 @@ Rectangle {
         && veyra.playlist && veyra.playlist.count > 1 && veyra.playlist.currentIndex >= 0
     // Set by FullscreenBar so upward menus stay within the floating window headroom.
     property real menuBottomLimit: -1
-    readonly property bool menuOpen: presetMenu.visible || ccMenu.visible || audioMenu.visible
+    readonly property bool menuOpen: presetMenu.visible || onlineQualityMenu.visible || ccMenu.visible || audioMenu.visible
                                   || loadMenu.visible || moreMenu.visible || playbackRate.menuOpen
+    readonly property var onlineState: veyra.onlineStreamState || ({})
     readonly property bool hovered: barHover.hovered
     readonly property bool compact: width < 680
     readonly property bool narrowWorkspace: width < 520
+    // Live capture (capture card, PS5 / PC / Xbox streams, screen): frame generation
+    // and SR at hand next to the preset pill. They need room: hidden on narrow bars
+    // (the hotkeys still work), and the multiplier folds into one chip (tap = next
+    // multiplier) until the segments fit or when the backend offers more than four.
+    // The controller and end-stream buttons and a fourth segment each ask for their own
+    // width, so the source title keeps some room.
+    readonly property bool liveSource: veyra.hasSource === true && veyra.isCapture === true
+    readonly property var fgChoices: veyra.fgMultiplierChoices || []
+    readonly property int liveExtraRoom: (controllerPanelAvailable ? 36 : 0) + (stopStream.visible ? 32 : 0)
+    readonly property bool liveEnhanceShown: liveSource && width >= 560 + liveExtraRoom
+    readonly property bool fgSegmentsShown: liveEnhanceShown && width >= 660 + liveExtraRoom + (fgChoices.length > 3 ? 28 : 0)
+                                            && fgChoices.length > 0 && fgChoices.length <= 4
     readonly property bool seekPreviewOpen: hasTimeline && seekMouse.enabled && (seekMouse.containsMouse || seekArea.scrubbing)
     readonly property bool editing: volumeSlider.editing || volumeValue.editing
     readonly property bool interacting: seekArea.scrubbing || volumeSlider.pressed || editing
@@ -68,8 +82,8 @@ Rectangle {
         onActiveChanged: if (active) bar.requestMove()
     }
 
-    implicitHeight: hasTimeline ? 64 : 48
-    radius: hasTimeline ? 18 : 24
+    implicitHeight: Theme.transportHeight(hasTimeline)
+    radius: Theme.studio ? Theme.rCard : hasTimeline ? 18 : 24
     antialiasing: true
     color: Theme.barBg
     border.width: 1
@@ -100,7 +114,7 @@ Rectangle {
         implicitHeight: 28
         Rectangle {
             anchors.fill: parent
-            radius: 14
+            radius: Theme.studio ? Theme.rCard : 14
             color: cHover.hovered ? Theme.tint(Theme.light ? 0.08 : 0.10) : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.d(140) } }
         }
@@ -122,12 +136,51 @@ Rectangle {
         TapHandler { id: cTap; gesturePolicy: TapHandler.WithinBounds; onTapped: cbtn.tapped() }
     }
 
+    // Compact text capsule (FG / SR / multiplier). Mouse only, like BarIconBtn: a
+    // TapHandler takes no keyboard focus, so the enhancement hotkeys keep working.
+    component BarChip: Item {
+        id: chip
+        property string text: ""
+        property bool on: false
+        property bool dim: false
+        property string tip: ""
+        signal tapped()
+        implicitWidth: chipText.implicitWidth + 16
+        implicitHeight: 26
+        Rectangle {
+            anchors.fill: parent
+            radius: 13
+            color: chip.on ? Theme.accentSoft
+                 : chipHover.hovered ? Theme.tint(Theme.light ? 0.10 : 0.11) : Theme.tint(Theme.light ? 0.05 : 0.06)
+            border.width: 1
+            border.color: chip.on ? Theme.accent : Theme.stroke2
+            Behavior on color { ColorAnimation { duration: Theme.d(140) } }
+        }
+        Text {
+            id: chipText
+            anchors.centerIn: parent
+            text: chip.text
+            opacity: chip.dim ? 0.45 : 1
+            color: chip.on ? Theme.accent : Theme.t1
+            font.family: Theme.fontUi
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+        }
+        scale: chipTap.pressed ? 0.94 : 1.0
+        Behavior on scale { NumberAnimation { duration: Theme.d(360); easing.bezierCurve: Theme.spring } }
+        HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
+        ToolTip.visible: chipHover.hovered && chip.tip.length > 0 && !bar.menuOpen
+        ToolTip.text: chip.tip
+        ToolTip.delay: 350
+        TapHandler { id: chipTap; gesturePolicy: TapHandler.WithinBounds; onTapped: chip.tapped() }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.leftMargin: 14
         anchors.rightMargin: 14
-        anchors.topMargin: bar.hasTimeline ? 5 : 4
-        anchors.bottomMargin: bar.hasTimeline ? 5 : 4
+        anchors.topMargin: Theme.studio ? 3 : bar.hasTimeline ? 5 : 4
+        anchors.bottomMargin: Theme.studio ? 3 : bar.hasTimeline ? 5 : 4
         spacing: bar.hasTimeline ? 2 : 0
 
         // =====================================================================
@@ -199,7 +252,7 @@ Rectangle {
                     id: rail
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
-                    height: (seekMouse.containsMouse || seekArea.scrubbing) ? 6 : 3
+                    height: Theme.studio ? (seekMouse.containsMouse || seekArea.scrubbing ? 4 : 2) : (seekMouse.containsMouse || seekArea.scrubbing) ? 6 : 3
                     radius: height / 2
                     color: Theme.tint(Theme.light ? 0.14 : 0.16)
                     Behavior on height { NumberAnimation { duration: Theme.d(260); easing.bezierCurve: Theme.spring } }
@@ -234,7 +287,7 @@ Rectangle {
 
                 // Precision circular thumb (scales 0 -> 1 smoothly on hover/drag)
                 Rectangle {
-                    width: 12; height: 12; radius: 6
+                    width: Theme.studio ? Theme.sliderKnob : 12; height: width; radius: width / 2
                     color: Theme.seekThumb
                     border.width: Theme.light ? 2 : 0
                     border.color: Theme.seekThumbBorder
@@ -249,7 +302,7 @@ Rectangle {
                     visible: opacity > 0.01
                     width: veyra.liveTimeshift.available ? 86 : 148
                     height: veyra.liveTimeshift.available ? 26 : 104
-                    radius: 10
+                    radius: Theme.studio ? Theme.rCard : 10
                     color: "#0A0A0D"
                     border.width: 1
                     border.color: Qt.rgba(1, 1, 1, 0.14)
@@ -363,7 +416,7 @@ Rectangle {
                 visible: veyra.liveTimeshift.available
                 implicitWidth: liveReturnLabel.implicitWidth + 14
                 implicitHeight: 20
-                radius: 10
+                radius: Theme.studio ? Theme.rCard : 10
                 color: liveRetHover.hovered ? Theme.accent : Theme.accentSoft
                 Text {
                     id: liveReturnLabel
@@ -405,11 +458,11 @@ Rectangle {
                 // Primary 32px circular play/pause button
                 Item {
                     objectName: "cine-play"
-                    implicitWidth: 32
-                    implicitHeight: 32
+                    implicitWidth: Theme.studio ? 26 : 32
+                    implicitHeight: implicitWidth
                     Rectangle {
                         anchors.fill: parent
-                        radius: 16
+                        radius: Theme.studio ? Theme.rCard : 16
                         color: Theme.barPlayBg
                     }
                     VIcon {
@@ -444,7 +497,7 @@ Rectangle {
                 Ps5StreamStopButton {
                     id: stopStream
                     backend: veyra
-                    implicitWidth: 28; implicitHeight: 28; radius: 14
+                    implicitWidth: 28; implicitHeight: 28; radius: Theme.studio ? Theme.rCard : 14
                     onRequestStop: bar.requestDialog("ps5-stop")
                 }
                 BarIconBtn {
@@ -478,7 +531,7 @@ Rectangle {
                         y: -height - 8
                         width: volPctText.implicitWidth + 12
                         height: 20
-                        radius: 6
+                        radius: Theme.studio ? Theme.rCtl : 6
                         color: Theme.popover
                         border.width: 1
                         border.color: Theme.stroke2
@@ -498,7 +551,7 @@ Rectangle {
                     RowLayout {
                         id: volRow
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
+                        spacing: Theme.studio ? 7 : 4
                         BarIconBtn {
                             glyph: (veyra.muted || veyra.volume <= 0.005) ? "volx" : "vol"
                             tip: (veyra.muted || veyra.volume <= 0.005) ? qsTr("取消静音") : qsTr("静音")
@@ -528,7 +581,7 @@ Rectangle {
                             slider: volumeSlider
                             text: Math.round(veyra.volume * 100) + "%"
                             color: Theme.t2
-                            pixelSize: 10
+                            pixelSize: Theme.studio ? 11 : 10
                         }
                     }
                 }
@@ -564,7 +617,7 @@ Rectangle {
                         maskEnabled: true
                         maskSource: coverMask
                     }
-                    Rectangle { id: coverMask; anchors.fill: coverArt; radius: 6; visible: false; layer.enabled: true }
+                    Rectangle { id: coverMask; anchors.fill: coverArt; radius: Theme.studio ? Theme.rCtl : 6; visible: false; layer.enabled: true }
                 }
 
                 RowLayout {
@@ -574,8 +627,11 @@ Rectangle {
                     spacing: 6
                     Text {
                         id: titleText
-                        Layout.fillWidth: false
-                        Layout.maximumWidth: Math.max(80, parent.width - (specText.visible ? Math.min(specText.implicitWidth, 160) + 12 : 0))
+                        objectName: "cine-title"
+                        // Takes what is left and elides; never runs under the right zone.
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: Math.ceil(implicitWidth)
                         text: veyra.sourceName.length > 0 ? veyra.sourceName : qsTr("未打开")
                         color: Theme.t1
                         font.family: Theme.fontUi
@@ -604,6 +660,136 @@ Rectangle {
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                 spacing: 3
 
+                // Live capture: FG on/off, multiplier, SR on/off. The actions are the
+                // hotkeys' (availability checks, notices); a multiplier pick never
+                // switches frame generation on (pickFgMultiplier).
+                RowLayout {
+                    id: liveEnhance
+                    objectName: "cine-live-enhance"
+                    visible: bar.liveEnhanceShown
+                    spacing: 3
+                    BarChip {
+                        objectName: "cine-fg"
+                        text: "FG"
+                        on: veyra.fgEnabled === true
+                        tip: qsTr("补帧") + " · " + (on ? qsTr("已开启") : qsTr("已关闭"))
+                        onTapped: veyra.toggleFgHotkey()
+                    }
+                    Rectangle {
+                        id: fgSegments
+                        objectName: "cine-fg-segments"
+                        visible: bar.fgSegmentsShown
+                        implicitWidth: segRow.implicitWidth + 4
+                        implicitHeight: 26
+                        radius: 13
+                        color: Theme.tint(Theme.light ? 0.05 : 0.06)
+                        border.width: 1
+                        border.color: Theme.stroke2
+                        Row {
+                            id: segRow
+                            anchors.centerIn: parent
+                            spacing: 0
+                            Repeater {
+                                model: bar.fgSegmentsShown ? bar.fgChoices : []
+                                delegate: Item {
+                                    id: seg
+                                    required property var modelData
+                                    readonly property int rate: parseInt(modelData.id)
+                                    readonly property bool current: veyra.fgEnabled === true && rate === Number(veyra.fgMultiplier)
+                                    objectName: "cine-fg-x" + modelData.id
+                                    width: segText.implicitWidth + 12
+                                    height: 22
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 11
+                                        color: seg.current ? Theme.accentSoft : segHover.hovered ? Theme.tint(Theme.light ? 0.08 : 0.10) : "transparent"
+                                    }
+                                    Text {
+                                        id: segText
+                                        anchors.centerIn: parent
+                                        text: seg.modelData.label
+                                        opacity: veyra.fgEnabled === true ? 1 : 0.45
+                                        color: seg.current ? Theme.accent : Theme.t1
+                                        font.family: Theme.fontMono
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
+                                    }
+                                    HoverHandler { id: segHover; cursorShape: Qt.PointingHandCursor }
+                                    ToolTip.visible: segHover.hovered && !bar.menuOpen
+                                    ToolTip.text: veyra.fgEnabled === true ? qsTr("补帧 %1X").arg(seg.rate) : qsTr("补帧未开启")
+                                    ToolTip.delay: 350
+                                    TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: veyra.pickFgMultiplier(seg.rate) }
+                                }
+                            }
+                        }
+                    }
+                    BarChip {
+                        objectName: "cine-fg-multiplier"
+                        visible: !bar.fgSegmentsShown && bar.fgChoices.length > 0
+                        text: (veyra.fgEnabled === true ? Number(veyra.fgMultiplier) : "–") + "X"
+                        dim: veyra.fgEnabled !== true
+                        tip: veyra.fgEnabled === true ? qsTr("补帧 %1X").arg(Number(veyra.fgMultiplier)) : qsTr("补帧未开启")
+                        onTapped: veyra.cycleFgMultiplier()
+                    }
+                    BarChip {
+                        objectName: "cine-sr"
+                        text: "SR"
+                        on: veyra.srEnabled === true
+                        tip: qsTr("超分") + " · " + (on ? qsTr("已开启") : qsTr("已关闭"))
+                        onTapped: veyra.toggleSrHotkey()
+                    }
+                    Rectangle {
+                        implicitWidth: 1
+                        implicitHeight: 14
+                        Layout.leftMargin: 2
+                        Layout.rightMargin: 2
+                        color: Theme.tint(0.12)
+                    }
+                }
+
+                // Slim 26px online quality/HDR selector when playing Bilibili / YouTube / Twitch
+                Rectangle {
+                    id: onlineQualityPill
+                    objectName: "cine-online-quality"
+                    visible: bar.width >= 480 && !!(bar.onlineState && bar.onlineState.active
+                        && bar.onlineState.qualities && bar.onlineState.qualities.length > 0)
+                    implicitWidth: onlineQualityRow.implicitWidth + 14
+                    implicitHeight: 26
+                    radius: 13
+                    color: onlineQualityHover.hovered ? Theme.tint(Theme.light ? 0.10 : 0.11) : Theme.tint(Theme.light ? 0.05 : 0.06)
+                    border.width: 1
+                    border.color: Theme.accent
+                    RowLayout {
+                        id: onlineQualityRow
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Text {
+                            Layout.maximumWidth: 80
+                            text: (bar.onlineState && (bar.onlineState.qualityBadge || bar.onlineState.qualityLabel)) || qsTr("清晰度")
+                            elide: Text.ElideRight
+                            color: Theme.t1
+                            font.family: Theme.fontUi
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                        }
+                        VIcon { name: "down"; size: 11; color: Theme.t2 }
+                    }
+                    HoverHandler { id: onlineQualityHover; cursorShape: Qt.PointingHandCursor }
+                    ToolTip.visible: onlineQualityHover.hovered && !bar.menuOpen
+                    ToolTip.text: qsTr("切换在线清晰度 / HDR")
+                    TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: onlineQualityMenu.openAt(onlineQualityPill, "up") }
+                }
+
+                // Online danmaku / live chat quick toggle
+                BarIconBtn {
+                    objectName: "cine-danmaku-toggle"
+                    visible: !!(bar.onlineState && bar.onlineState.active && bar.onlineState.hasDanmaku)
+                    glyph: "type"
+                    tip: veyra.danmakuEnabled ? qsTr("弹幕 / 实时聊天：开（点击关闭）") : qsTr("弹幕 / 实时聊天：关（点击开启）")
+                    active: veyra.danmakuEnabled === true
+                    onTapped: veyra.danmakuEnabled = !veyra.danmakuEnabled
+                }
+
                 // Slim 26px preset capsule with live engine state dot
                 Rectangle {
                     id: presetPill
@@ -611,7 +797,7 @@ Rectangle {
                     visible: bar.width >= 430
                     implicitWidth: presetRow.implicitWidth + 16
                     implicitHeight: 26
-                    radius: 13
+                    radius: Theme.studio ? Theme.rCtl : 13
                     color: presetHover.hovered ? Theme.tint(Theme.light ? 0.10 : 0.11) : Theme.tint(Theme.light ? 0.05 : 0.06)
                     border.width: 1
                     border.color: Theme.stroke2
@@ -627,9 +813,11 @@ Rectangle {
                         }
                         Text {
                             id: presetLabel
-                            Layout.maximumWidth: bar.compact ? 56 : 84
-                            text: veyra.currentPresetName.length > 0 ? veyra.currentPresetName : qsTr("预设")
-                            elide: Text.ElideRight
+                            objectName: "cine-preset-label"
+                            Layout.maximumWidth: Theme.studio ? Math.min(200, Math.max(56, bar.width - (bar.hasTimeline ? 580 : 500))) : bar.compact ? 56 : 84
+                            text: bar.activePreset || qsTr("预设")
+                            textFormat: Text.PlainText
+                            elide: Theme.studio ? Text.ElideMiddle : Text.ElideRight
                             color: Theme.t1
                             font.family: Theme.fontUi
                             font.pixelSize: 11
@@ -638,7 +826,7 @@ Rectangle {
                     }
                     HoverHandler { id: presetHover; cursorShape: Qt.PointingHandCursor }
                     ToolTip.visible: presetHover.hovered && !bar.menuOpen
-                    ToolTip.text: presetLabel.truncated ? veyra.currentPresetName : qsTr("切换画质预设")
+                    ToolTip.text: presetLabel.truncated ? bar.activePreset : qsTr("切换画质预设")
                     TapHandler { id: presetTap; gesturePolicy: TapHandler.WithinBounds; onTapped: presetMenu.openAt(presetPill, "up") }
                 }
 
@@ -701,7 +889,7 @@ Rectangle {
         id: presetMenu
         aboveLimit: bar.menuBottomLimit
         title: qsTr("预设")
-        readonly property var mk: p => ({ label: p.name, note: p.note, checked: p.name === veyra.currentPresetName,
+        readonly property var mk: p => ({ label: p.name, note: p.note, checked: p.name === bar.activePreset,
                                           tag: p.nodeMode ? qsTr("节点") : "", preset: p.index })
         readonly property var scenarios: (veyra.scenarioPresets || []).map(s => ({ label: s.label, note: s.note, tag: qsTr("方案"), scenario: s.id }))
         items: (scenarios.length > 0 ? [{ head: qsTr("推荐场景方案") }].concat(scenarios) : [])
@@ -716,6 +904,24 @@ Rectangle {
     }
 
     VMenu {
+        id: onlineQualityMenu
+        objectName: "cine-online-quality-menu"
+        aboveLimit: bar.menuBottomLimit
+        title: qsTr("在线清晰度")
+        items: ((bar.onlineState && bar.onlineState.qualities) || []).map(q => ({
+            label: q.label || q.badge || "",
+            note: [q.videoCodec, q.audioCodec].filter(Boolean).join(" · "),
+            tag: q.dolbyVision ? "DoVi" : (q.hdr ? "HDR" : ""),
+            checked: q.selected === true,
+            qIndex: q.index
+        }))
+        onPicked: (i, o) => {
+            if (o.qIndex !== undefined && typeof veyra.selectOnlineQuality === "function")
+                veyra.selectOnlineQuality(o.qIndex)
+        }
+    }
+
+    VMenu {
         id: ccMenu
         aboveLimit: bar.menuBottomLimit
         title: qsTr("字幕")
@@ -724,12 +930,16 @@ Rectangle {
                                                      disabled: !t.usable, checked: t.index === veyra.subtitlePrimary })))
             .concat([{ label: qsTr("加载外部字幕…"), icon: "import", act: "load" },
                      { sep: true }]))
+            .concat(bar.onlineState && bar.onlineState.active && bar.onlineState.hasDanmaku
+                ? [{ label: qsTr("弹幕 / 实时聊天"), checked: veyra.danmakuEnabled === true, act: "danmaku" }]
+                : [])
             .concat([{ label: qsTr("游戏字幕增强"), note: veyra.gameSubStatus || veyra.gameSubDatabaseName,
                          checked: veyra.gameSubEnabled === true, act: "gamesub" },
                      { label: qsTr("字幕设置…"), note: qsTr("字体、字号、描边、位置、延时"), icon: "type", act: "dlg" },
                      { label: qsTr("实时翻译设置…"), note: qsTr("语音 / 画面文字实时翻译"), icon: "type", act: "translation" }])
         onPicked: (i, o) => {
             if (o.act === "load") veyra.loadSubtitleDialog()
+            else if (o.act === "danmaku") veyra.danmakuEnabled = !veyra.danmakuEnabled
             else if (o.act === "gamesub") veyra.gameSubEnabled = !veyra.gameSubEnabled
             else if (o.act === "dlg") bar.requestDialog("subtitle")
             else if (o.act === "translation") bar.requestDialog("translation")

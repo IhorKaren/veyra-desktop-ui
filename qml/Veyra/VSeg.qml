@@ -10,7 +10,7 @@ Rectangle {
     signal picked(string id)
 
     implicitWidth: segRow.implicitWidth + 6
-    implicitHeight: 30
+    implicitHeight: Theme.fieldHeight
     radius: Theme.rCtl
     color: Theme.tint(0.05)
     border.width: 1
@@ -37,9 +37,9 @@ Rectangle {
         x: seg.currentItem ? segRow.x + seg.currentItem.x : 3
         y: 3
         width: seg.currentItem ? seg.currentItem.width : 0
-        height: 24
-        radius: 7
-        color: Theme.light ? Theme.card : Theme.card3
+        height: Theme.fieldHeight - 6
+        radius: Theme.studio ? 2 : 7
+        color: Theme.studio ? Theme.accentSoft : Theme.light ? Theme.card : Theme.card3
         Behavior on x { NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.spring } }
         Behavior on width { NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.spring } }
         // The drop shadow below is not drawn with software rendering (the
@@ -49,7 +49,7 @@ Rectangle {
         border.color: Theme.light ? Theme.stroke : Theme.stroke2
         // box-shadow 0 1px 0 rgba(255,255,255,.06) inset: the lit top edge.
         Rectangle {
-            visible: !Theme.light
+            visible: !Theme.light && !Theme.studio
             anchors.left: parent.left; anchors.right: parent.right
             anchors.leftMargin: 4; anchors.rightMargin: 4
             height: 1
@@ -59,7 +59,7 @@ Rectangle {
 
     // Skip MultiEffect in software UI mode; use a crisp subtle border instead.
     Loader {
-        active: !(typeof vySoftwareUi !== "undefined" && vySoftwareUi)
+        active: !Theme.studio && !(typeof vySoftwareUi !== "undefined" && vySoftwareUi)
         anchors.fill: indicator
         sourceComponent: MultiEffect {
             source: indicator
@@ -85,8 +85,8 @@ Rectangle {
                 required property var modelData
                 enabled: modelData.disabled !== true
                 opacity: enabled ? 1 : 0.4
-                implicitWidth: segContent.implicitWidth + 20
-                implicitHeight: 24
+                implicitWidth: segContent.implicitWidth + (Theme.studio ? 14 : 20)
+                implicitHeight: Theme.fieldHeight - 6
                 // { id, label, icon? }: the design's 列表 / 节点 toggle carries icons.
                 Row {
                     id: segContent
@@ -103,7 +103,7 @@ Rectangle {
                         id: segLabel
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.label
-                        color: seg.current === modelData.id ? Theme.t1 : Theme.t2
+                        color: seg.current === modelData.id ? (Theme.studio ? Theme.accent : Theme.t1) : Theme.t2
                         Behavior on color { ColorAnimation { duration: Theme.d(200) } }
                         font.family: Theme.fontUi
                         font.pixelSize: Theme.fsBody

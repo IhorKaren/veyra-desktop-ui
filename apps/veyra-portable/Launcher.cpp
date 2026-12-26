@@ -312,6 +312,7 @@ bool activateStableSwap(const fs::path& root, InstalledVersions& state) {
         if (hadRollback) MoveFileExW(failedRollback.c_str(), rollbackDir.c_str(), MOVEFILE_WRITE_THROUGH);
         return false;
     }
+    restoreInheritedDacl(stableDir);
 
     const InstalledVersions nextState{newVersion, std::string(versionFromDirectory(state.current))};
     if (!setInstalledVersions(root, nextState)) {
@@ -454,17 +455,25 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     auto args = std::move(initialArgs);
     for (;;) {
         auto playerArgs = args;
+
+        // Make Studio the default even after an updater-initiated restart.
+        if (std::find(playerArgs.begin(), playerArgs.end(), L"--studio-ui") == playerArgs.end())
+            playerArgs.insert(playerArgs.begin(), L"--studio-ui");
         playerArgs.insert(playerArgs.begin(), L"--managed-portable");
         const auto currentProfile = resolveProfile(root, playerArgs);
         instance::clearOwnerStamp(currentProfile);
         const auto started = GetTickCount64();
         const auto activeDir = activeVersionDirectory(root, state);
+        if (!activeDir.empty()) repairProtectedDaclIfNeeded(activeDir);
         const auto program = activeDir / playerName;
         const bool updateProbe = std::find(playerArgs.begin(), playerArgs.end(), L"--portable-update-probe") != playerArgs.end();
         if (!updateProbe) {
-            // Configure NVIDIA per-app PREFERRED_PSTATE=PREFER_MAX before launching
+            // Sync NVIDIA per-app power profile (partitioned by monitor G-SYNC state,
+            // saved presentation.vrr, and nvidiaPowerProfileMode, #707) before launching
             // veyra_qml_ui.exe so D3D12/CUDA pick it up immediately on launch #1.
-            (void)veyra::base::ensureNvidiaPreferMaxPowerProfile(program.native());
+            const bool wantVrr = veyra::base::readSavedVrrPreference(currentProfile);
+            const auto powerMode = veyra::base::readSavedNvidiaPowerProfileMode(currentProfile);
+            (void)veyra::base::ensureNvidiaPreferMaxPowerProfile(program.native(), wantVrr, powerMode);
         }
         auto result = run(program, playerArgs);
         if (!result.failure && (result.exitCode == kInvalidImage || result.exitCode == kInvalidImageNotMz

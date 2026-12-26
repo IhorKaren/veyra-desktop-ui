@@ -56,7 +56,7 @@ void QmlPlayerBridge::resetCurrentPage() {
         const auto error=impl_->validation.message;
         impl_->chain=before;impl_->layout=oldLayout;impl_->selectedNr=selected;impl_->selectedColour=selectedColour;impl_->revalidate();
         emit notice(uiText(error),true);
-    }
+    } else clearStudioComparison();
     emit settingsChanged();
     emitChainChanged();
 }

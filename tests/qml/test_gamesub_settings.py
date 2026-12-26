@@ -63,6 +63,11 @@ class SettingsBridge(QObject):
         self._updates = MockUpdates(self)
         self.opened_directories = 0
 
+    @Property('QVariantMap', constant=True)
+    def gameSubUpdates(self):
+        return dict(available=False, pending=False, busy=False, plugin=0,
+                    database=dict(version="", notes="", url=""))
+
     @Property('QVariantMap', notify=preferencesChanged)
     def preferences(self): return self._prefs
 
@@ -174,6 +179,10 @@ class SettingsBridge(QObject):
     def replaySeconds(self): return 60
     @Property('QVariantMap', constant=True)
     def replayState(self): return {}
+    @Property(str, constant=True)
+    def nvidiaPowerProfileMode(self): return "auto"
+    @Property(bool, constant=True)
+    def nvidiaDrsRestartPending(self): return False
     @Property(int, constant=True)
     def audioSyncMode(self): return 0
     @Property(bool, constant=True)
@@ -190,6 +199,8 @@ class SettingsBridge(QObject):
     def audioOutputStatus(self): return '默认输出'
     @Property(str, constant=True)
     def gpuPriorityStatus(self): return '高'
+    @Property(str, constant=True)
+    def gpuPriorityMode(self): return 'high'
     @Property(bool, constant=True)
     def enhancementPrewarmAvailable(self): return False
     @Property(str, constant=True)
@@ -262,7 +273,7 @@ def main():
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty('veyra', bridge)
     warnings = []
-    engine.warnings.connect(lambda ws: warnings.extend(str(w) for w in ws))
+    engine.warnings.connect(lambda ws: warnings.extend(w.toString() for w in ws))
     checks = []
 
     def check(name, ok):
@@ -422,7 +433,8 @@ Window {
     check('musicEnabled=False blocks standalone music caption too',
           not val(radio_item, 'captionVisible') and not val(hud, 'hasContent'))
 
-    # Police switch off hides caption, status card, and major event alert; re-enabling restores timestamps.
+    # The dedicated major-event slot is retired. The raw event and the displayed
+    # visual fact must both keep their timestamps through a channel toggle.
     set_hud(caption=dict(visible=True, channels=[police_ch]), policeStatus=police_status, policeEnabled=False)
     check('policeEnabled=False hides police caption, status, and alert',
           not val(police_item, 'captionVisible') and not val(police_item, 'hasAnyStatus')
@@ -430,8 +442,13 @@ Window {
     set_hud(caption=dict(visible=True, channels=[police_ch]), policeStatus=police_status, policeEnabled=True)
     check('policeEnabled=True restores police caption and original timestamps',
           val(police_item, 'captionVisible') and val(police_item, 'hasAnyStatus')
-          and val(police_item, 'majorEventObj')['updatedAt'] == 15)
+          and val(police_item, 'status') == police_status
+          and val(police_item, 'visualObj')['updatedAt'] == 10
+          and val(police_item, 'status')['majorEvent']['updatedAt'] == 15
+          and val(police_item, 'majorEventObj') is None)
 
+    if warnings:
+        raise AssertionError([w.split('/Veyra/')[-1] for w in dict.fromkeys(warnings)][:18])
     check('no QML warnings', not warnings)
     result = dict(success=True, qt=qVersion(), checks=checks, passed=len(checks), warnings=warnings)
     (args.out_dir/'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')

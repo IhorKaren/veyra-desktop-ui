@@ -75,10 +75,13 @@ ColumnLayout {
         }
     }
     VRow {
+        id: targetRow
         visible: !editor.deblur
         label: qsTr("目标尺寸")
         hint: qsTr("基础超分的尺寸；设置缩回时为中间尺寸。")
         VSeg {
+            id: targetOptions
+            visible: !Theme.studio || implicitWidth <= targetRow.width
             objectName: editor.namePrefix+"-sr-target"
             // G2a: "跟随显示器" picks the size of the monitor the window is on (option; default off).
             options: [{id:"display",label:qsTr("跟随显示器")}].concat(editor.targets)
@@ -88,6 +91,14 @@ ColumnLayout {
                 veyra.srTargetFollowDisplay = false
                 veyra.srTargetIndex = Number(id)
             }
+        }
+        VSelect {
+            objectName: editor.namePrefix + "-sr-target-menu"
+            visible: Theme.studio && targetOptions.implicitWidth > targetRow.width
+            options: targetOptions.options
+            title: targetRow.label
+            value: targetOptions.currentIndex >= 0 ? options[targetOptions.currentIndex].label : "—"
+            onPicked: id => targetOptions.picked(id)
         }
     }
     VRow {
@@ -168,6 +179,7 @@ ColumnLayout {
                 id: percent; objectName: editor.namePrefix+"-sr-prescale-percent"
                 valueFromModel: true; from: 50; to: 90; stepSize: 5; live: false
                 value: editor.manual?veyra.srPrescale-100:75
+                presetValue: reference.srPrescale > 100 ? reference.srPrescale - 100 : undefined
                 onMoved: value => veyra.srPrescale=100+Math.round(value)
             }
         }
@@ -210,6 +222,7 @@ ColumnLayout {
             objectName: editor.namePrefix + "-vsr-strength"
             from: 0; to: 100; stepSize: 5; live: false; valueFromModel: true
             value: veyra.vsrStrength
+            presetValue: reference.vsrStrength
             onMoved: value => veyra.vsrStrength = Math.round(value)
         }
     }
@@ -225,6 +238,7 @@ ColumnLayout {
             objectName: editor.namePrefix + "-nis-sharpness"
             from: 0; to: 100; stepSize: 5; live: false; valueFromModel: true
             value: veyra.nisSharpness
+            presetValue: reference.nisSharpness
             onMoved: value => veyra.nisSharpness = Math.round(value)
         }
     }
@@ -255,6 +269,7 @@ ColumnLayout {
             objectName: editor.namePrefix + "-fsr-sr-sharpness"
             from: 0; to: 100; stepSize: 1; live: false; valueFromModel: true
             value: veyra.fsrSrSharpness
+            presetValue: reference.fsrSrSharpness
             onMoved: value => veyra.fsrSrSharpness = Math.round(value)
         }
     }
